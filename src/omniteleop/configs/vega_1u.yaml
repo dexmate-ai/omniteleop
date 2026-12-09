@@ -1,5 +1,4 @@
 # Configuration for vega_1u (upper body only, no end effectors)
-teleop_mode: 'exo_joycon'
 
 input_handlers:
   exo_joycon:
@@ -28,19 +27,21 @@ input_handlers:
       stick_debounce: 0.03
       estop_hold_duration: 1.5
       exit_hold_duration: 1.0
-      recording_hold_duration: 1.0
+      recording_hold_duration: 0.5
       head_toggle_duration: 1.0
       combo_grace_period: 0.1
 
+  # VR controllers, read by the omni-paddle leader (VR does not go through
+  # the follower's command processor).
   vr:
-    socket:
-      server_url: "http://localhost:8080"
-    device_type: "quest3"
-    tracking_space: "standing"
-    position_scale: 1.0
-    position_offset: [0.0, 0.0, 0.0]
-    use_relative_control: true
-    stick_deadzone: 0.2
+    position_scale: 0.8    # Controller translation -> robot hand translation
+    rotation_scale: 0.6    # Controller rotation angle -> robot hand rotation angle
+    clutch_threshold: 0.5  # Index-trigger press (0-1) that engages an arm
+
+    # Software e-stop: hold both thumbstick clicks
+    button_timings:
+      estop_hold_duration: 1.0  # Seconds to hold before the e-stop toggles
+      combo_grace_period: 0.1   # Seconds one click may drop out mid-hold
 
 topics:
   exo_joints: "exo/joints"
@@ -53,8 +54,8 @@ topics:
   recorder_control: "recorder/control"
 
 rates:
-  input_rate: 20
-  command_rate: 20
+  input_rate: 60
+  command_rate: 60
   control_rate: 100
   feedback_rate: 100
 
@@ -90,7 +91,7 @@ recorder:
   enabled: true
   save_dir: "recordings"
   episode_prefix: "episode"
-  record_rate: 20.0
+  record_rate: 30.0
   save_images: true
   image_resolution: [960, 600]
   compress_images: true

@@ -4,11 +4,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = "omniteleop"
-version = "0.5.2"
+version = "0.5.3"
 description = "Universal teleoperation system for robot control"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "AGPL-3.0"}
+license = {text = "Apache-2.0"}
 authors = [
     {name = "Dexmate Team", email = "contact@dexmate.ai"},
 ]
@@ -16,7 +16,7 @@ keywords = ["robotics", "teleoperation", "exoskeleton", "robot-control"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: GNU Affero General Public License v3",
+    "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
@@ -72,14 +72,14 @@ vr = [
 ]
 
 [project.scripts]
-omni-arm = "omniteleop.leader.arm_reader:main"
-omni-joycon = "omniteleop.leader.joycon_reader:main"
-omni-paddle = "omniteleop.leader.paddle_leader:main"
-omni-cmd = "omniteleop.follower.command_processor:main"
-omni-robot = "omniteleop.follower.robot_controller:main"
-omni-telemetry = "omniteleop.tools.telemetry_viewer:main"
-omni-recorder = "omniteleop.record.mdp_recorder:main"
-omni-mcap-recorder = "omniteleop.record.mcap_recorder:main"
+omni-arm = "omniteleop.leader.arm_reader:cli"
+omni-joycon = "omniteleop.leader.joycon_reader:cli"
+omni-paddle = "omniteleop.leader.paddle_leader:cli"
+omni-cmd = "omniteleop.follower.command_processor:cli"
+omni-robot = "omniteleop.follower.robot_controller:cli"
+omni-telemetry = "omniteleop.tools.telemetry_viewer:cli"
+omni-recorder = "omniteleop.record.mdp_recorder:cli"
+omni-mcap-recorder = "omniteleop.record.mcap_recorder:cli"
 
 
 [tool.hatch.build.targets.wheel]
@@ -90,6 +90,7 @@ include = [
     "src/omniteleop",
     "README.md",
     "LICENSE",
+    "NOTICE",
 ]
 
 [tool.black]

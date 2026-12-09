@@ -1,7 +1,7 @@
 """Unified control system for teleoperation input devices.
 
-Provides abstract base classes and device-specific implementations
-for JoyCon, VR, and other input devices.
+Provides abstract base classes and the Joy-Con implementation. (VR does not
+go through the follower: the omni-paddle leader handles it.)
 """
 
 from .commands import BaseCommand, TorsoCommand, HandCommand, RobotCommands
@@ -15,7 +15,7 @@ def create_controller(device_type: str, config: dict = None) -> AbstractControll
     """Factory function to create appropriate controller.
 
     Args:
-        device_type: Type of input device ("joycon", "vr", etc.)
+        device_type: Type of input device. Only "joycon" is supported.
         config: Configuration dictionary for the device
 
     Returns:
@@ -30,10 +30,6 @@ def create_controller(device_type: str, config: dict = None) -> AbstractControll
         from .joycon.controller import JoyConController
 
         return JoyConController(config)
-    elif device_type == "vr":
-        from .vr.controller import VRController
-
-        return VRController(config)
     else:
         raise ValueError(f"Unknown device type: {device_type}")
 

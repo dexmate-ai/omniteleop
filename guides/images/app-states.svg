@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 330" width="1120" height="330" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <style>
+      .h  { fill: #292929; font-size: 22px; font-weight: 700; }
+      .ts { fill: #5C5C5C; font-size: 12.5px; }
+      .bt { font-size: 14px; font-weight: 700; }
+      .wire { stroke: #5C5C5C; stroke-width: 2; fill: none; }
+      .fb   { stroke: #858585; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+    </style>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#5C5C5C"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#858585"/></marker>
+  </defs>
+  <rect x="1" y="1" width="1118" height="328" rx="18" fill="#FFFFFF" stroke="#E6E6E6" stroke-width="2"/>
+  <text x="40" y="52" class="h">What the status badge means</text>
+  <text x="40" y="78" class="ts">The badge in the Status card walks through these stages after you press Launch.</text>
+
+  <!-- Booting -->
+  <rect x="40" y="110" width="116" height="34" rx="17" fill="#E3F1FA"/>
+  <circle cx="60" cy="127" r="5" fill="#195EA3"/><text x="72" y="132" class="bt" fill="#195EA3">Booting</text>
+  <text x="40" y="168" class="ts">Nodes are starting</text>
+  <text x="40" y="185" class="ts">and connecting.</text>
+  <path class="wire" d="M164 127 L240 127" marker-end="url(#a)"/>
+
+  <!-- Aligning -->
+  <rect x="250" y="110" width="124" height="34" rx="17" fill="#E3F1FA"/>
+  <circle cx="270" cy="127" r="5" fill="#195EA3"/><text x="282" y="132" class="bt" fill="#195EA3">Aligning</text>
+  <text x="250" y="168" class="ts">Exoskeleton only: bring</text>
+  <text x="250" y="185" class="ts">your arms to the robot's</text>
+  <text x="250" y="202" class="ts">pose. Motion starts once</text>
+  <text x="250" y="219" class="ts">they match.</text>
+  <path class="wire" d="M382 127 L458 127" marker-end="url(#a)"/>
+
+  <!-- Active -->
+  <rect x="468" y="110" width="104" height="34" rx="17" fill="#DBECE9"/>
+  <circle cx="488" cy="127" r="5" fill="#0E5F50"/><text x="500" y="132" class="bt" fill="#0E5F50">Active</text>
+  <text x="468" y="168" class="ts">The robot follows you.</text>
+  <path class="wire" d="M580 127 L656 127" marker-end="url(#a)"/>
+  <path class="wire" d="M666 140 L582 140" marker-end="url(#a)"/>
+
+  <!-- Recording -->
+  <rect x="666" y="110" width="130" height="34" rx="17" fill="#FBE6E4"/>
+  <circle cx="686" cy="127" r="5" fill="#D63223"/><text x="698" y="132" class="bt" fill="#D63223">Recording</text>
+  <text x="666" y="168" class="ts">An episode is being</text>
+  <text x="666" y="185" class="ts">saved. Save or Discard</text>
+  <text x="666" y="202" class="ts">to go back to Active.</text>
+
+  <!-- Paused -->
+  <rect x="468" y="250" width="110" height="34" rx="17" fill="#FBEBD9"/>
+  <circle cx="488" cy="267" r="5" fill="#CA6A02"/><text x="500" y="272" class="bt" fill="#CA6A02">Paused</text>
+  <text x="590" y="264" class="ts">E-stop is on: the robot holds still.</text>
+  <text x="590" y="281" class="ts">Press Clear E-Stop to continue.</text>
+  <path class="fb" d="M520 178 L520 242" marker-end="url(#g)"/>
+  <text x="528" y="214" class="ts">E-stop</text>
+
+  <!-- Diagnosis -->
+  <rect x="880" y="110" width="132" height="34" rx="17" fill="#FBEBD9"/>
+  <circle cx="900" cy="127" r="5" fill="#CA6A02"/><text x="912" y="132" class="bt" fill="#CA6A02">Diagnosis</text>
+  <text x="880" y="168" class="ts">Something the robot</text>
+  <text x="880" y="185" class="ts">needs is missing. A</text>
+  <text x="880" y="202" class="ts">window lists what failed;</text>
+  <text x="880" y="219" class="ts">the Doctor can help.</text>
+  <text x="880" y="246" class="ts">(Can appear at any point.)</text>
+</svg>

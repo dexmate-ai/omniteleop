@@ -61,10 +61,14 @@ class JoyConController(AbstractController):
         self.fine_adjustment_active = False
         self.estop_active = True  # Start with estop active for safety
         self.exit_requested = False
-        self.recording_active = False  # Track recording state
-        self._last_recording_state = (
-            False  # Track previous recording state for change detection
-        )
+        # The last "start"/"stop" asked for and not yet handed to the handler.
+        # No recording state is tracked here: the recorder owns that, and a
+        # local copy is what let a toggle drift out of sync with it.
+        self._pending_recording_command: Optional[str] = None
+        # Set when the record hold begins; the recorder warms its streams on it.
+        # Kept apart from _pending_recording_command: "arm" is a hint, not a
+        # recording command, so a tap still sends no start/stop.
+        self._warmup_hint_pending = False
 
         # Statistics
         self.stats = {
@@ -74,7 +78,7 @@ class JoyConController(AbstractController):
             "torso_activations": 0,
             "hand_activations": 0,
             "estop_toggles": 0,
-            "recording_toggles": 0,  # Add recording toggle stats
+            "recording_commands": 0,
         }
 
         logger.info("JoyCon controller initialized with debounced button management")
@@ -193,15 +197,30 @@ class JoyConController(AbstractController):
             on_triggered=self._on_exit_triggered,
         )
 
-        # Recording combo: L + R buttons for 3 seconds
-        recording_duration = button_config.get("recording_hold_duration", 3.0)
+        # Recording: hold capture to start, hold home to stop. Two buttons
+        # rather than one toggle, so a press can only ever do what its button
+        # says — pressing start again can never save an episode. A short hold
+        # rather than a tap, so brushing a button mid-teleop sends nothing.
+        # Each ignores itself while the other button is held (see
+        # _other_recording_button_held), which keeps capture + home the
+        # emergency exit and nothing else.
+        recording_duration = button_config.get("recording_hold_duration", 0.5)
         self.button_manager.add_combo(
-            name="recording_toggle",
-            buttons=["left_l", "right_r"],
+            name="recording_start",
+            buttons=["left_capture"],
             hold_duration=recording_duration,
             require_simultaneous=True,
             grace_period=combo_grace_period,
-            on_triggered=self._on_recording_triggered,
+            on_triggered=self._on_recording_start_triggered,
+            on_started=self._on_recording_hold_started,
+        )
+        self.button_manager.add_combo(
+            name="recording_stop",
+            buttons=["right_home"],
+            hold_duration=recording_duration,
+            require_simultaneous=True,
+            grace_period=combo_grace_period,
+            on_triggered=self._on_recording_stop_triggered,
         )
 
         # Head control toggle combo: + and - buttons simultaneously (shorter duration for quick toggle)
@@ -228,12 +247,39 @@ class JoyConController(AbstractController):
         self.exit_requested = True
         logger.critical("EMERGENCY EXIT ACTIVATED - Shutting down all systems")
 
-    def _on_recording_triggered(self) -> None:
-        """Handle recording toggle."""
-        self.recording_active = not self.recording_active
-        self.stats["recording_toggles"] += 1
-        state = "STARTED" if self.recording_active else "STOPPED"
-        logger.info(f"Recording {state} via JoyCon combo (L + R)")
+    def _other_recording_button_held(self, other: str) -> bool:
+        """Whether the opposite recording button is down right now.
+
+        Capture and home held together is the emergency exit. Without this,
+        an exit press would also cross the recording hold threshold and send a
+        start and a stop on its way to the exit duration. Checked when the
+        combo fires rather than when it is pressed, so a staggered exit — one
+        button landing a fraction of a second before the other — still counts.
+        """
+        button = self.button_manager.buttons.get(other)
+        return bool(button and button.is_pressed)
+
+    def _on_recording_hold_started(self) -> None:
+        """Ask the recorder to warm its streams while the start hold runs."""
+        if self._other_recording_button_held("right_home"):
+            return
+        self._warmup_hint_pending = True
+
+    def _on_recording_start_triggered(self) -> None:
+        """Ask the recorder to start. A no-op on its side if already recording."""
+        if self._other_recording_button_held("right_home"):
+            return
+        self._pending_recording_command = "start"
+        self.stats["recording_commands"] += 1
+        logger.info("Recording START requested via JoyCon capture button")
+
+    def _on_recording_stop_triggered(self) -> None:
+        """Ask the recorder to stop. A no-op on its side if not recording."""
+        if self._other_recording_button_held("left_capture"):
+            return
+        self._pending_recording_command = "stop"
+        self.stats["recording_commands"] += 1
+        logger.info("Recording STOP requested via JoyCon home button")
 
     def _on_head_toggle_triggered(self) -> None:
         """Handle head control toggle."""
@@ -313,14 +359,14 @@ class JoyConController(AbstractController):
             "left_zl": left_buttons.get("zl", False),
             "left_minus": left_buttons.get(
                 "minus", False
-            ),  # Minus button for recording combo
+            ),  # Minus button for head toggle combo
             "left_capture": left_buttons.get("capture", False),
             "right_stick": right_buttons.get("stick", False),
             "right_r": right_buttons.get("r", False),
             "right_zr": right_buttons.get("zr", False),
             "right_plus": right_buttons.get(
                 "plus", False
-            ),  # Plus button for recording combo
+            ),  # Plus button for head toggle combo
             "right_home": right_buttons.get("home", False),
         }
 
@@ -379,8 +425,10 @@ class JoyConController(AbstractController):
         elif "right_zr" in events and events["right_zr"] == ButtonEvent.PRESSED:
             self._toggle_mode("torso")
 
-        # Check for fine adjustment toggle (but avoid conflict with recording combo)
-        # Only toggle fine adjustment if not both L and R are pressed (recording combo)
+        # Check for fine adjustment toggle. Holding L and R together is ignored:
+        # that was the recording gesture before recording moved to the capture
+        # and home buttons, and this keeps operators' old habit inert instead
+        # of it silently flipping fine-adjustment mode.
         left_l_pressed = "left_l" in events and events["left_l"] == ButtonEvent.PRESSED
         right_r_pressed = (
             "right_r" in events and events["right_r"] == ButtonEvent.PRESSED
@@ -507,14 +555,19 @@ class JoyConController(AbstractController):
         }
 
     def get_recording_command(self) -> Optional[str]:
-        """Get the recording command to send based on current state.
+        """Hand over the recording command asked for since the last call.
+
+        Polled once per control cycle by the handler, which publishes it on
+        recorder_control. Each command is returned exactly once.
 
         Returns:
-            "start" if recording should start, "stop" if recording should stop, None otherwise
+            "start" after a capture hold, "stop" after a home hold, None otherwise.
+            Never "arm": the hold-began hint goes through take_warmup_hint.
         """
-        # Only return command on state change
-        if self._last_recording_state != self.recording_active:
-            self._last_recording_state = self.recording_active
-            return "start" if self.recording_active else "stop"
+        command, self._pending_recording_command = self._pending_recording_command, None
+        return command
 
-        return None
+    def take_warmup_hint(self) -> bool:
+        """Whether the record hold began since the last call. Cleared on read."""
+        hint, self._warmup_hint_pending = self._warmup_hint_pending, False
+        return hint

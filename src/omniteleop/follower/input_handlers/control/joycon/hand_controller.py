@@ -24,7 +24,6 @@ class HandController(AbstractHandController):
         - Close hand: Right/A button
         - Pinch (thumb+index): Up/X button
         - Pinch (thumb+index+middle): Down/B button
-        - Home pose: Capture/Home button
     - Fine adjustment (L/R + controls):
         - L/R + stick: Control thumb joints
         - L/R + up/down or X/B: Control four fingers

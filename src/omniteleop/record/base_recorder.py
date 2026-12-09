@@ -53,6 +53,11 @@ DEFAULT_RECORD_COMPONENTS: Dict[str, bool] = {
     "right_arm": True,
     "torso": True,
     "head": True,
+    # Chassis defaults ON: a robot either has a wheeled base or it doesn't,
+    # and prune_to_spec turns this off for the base-less vega_1u variants.
+    # Not a JOINT_COMPONENT — it has no qpos action and MDPRecorder must not
+    # try to read it as one.
+    "chassis": True,
     "left_hand": False,
     "right_hand": False,
     "head_left_rgb": True,
@@ -120,11 +125,31 @@ class BaseRecorder:
         self.current_action: Dict[str, Any] = {}
         self.last_action: Dict[str, Any] = {}
         self.action_lock = threading.Lock()
+        self._warmup_lock = threading.Lock()
+        self._last_warmup_monotonic: Optional[float] = None
+        self._action_fresh: Dict[str, bool] = {}
+        self._action_pub_ts: Dict[str, int] = {}
+        self._action_commanded: Dict[str, bool] = {}
+        self._episode_action_counts: Dict[str, Dict[str, int]] = {}
+        self._episode_action_runs: Dict[str, list[list[int]]] = {}
 
         # Record thread.
         self.record_thread: Optional[threading.Thread] = None
         self.record_running = False
         self.rate_limiter = RateLimiter(self.record_rate)
+
+        # Tick clock — measures the rate the loop actually achieved, from the
+        # same stamps that become MCAP log_time, so the reported number is
+        # the one a consumer can verify against the file.
+        self._first_tick_ns: Optional[int] = None
+        self._last_tick_ns: Optional[int] = None
+        self._slowest_gap_ns = 0
+        self._tick_count = 0
+        # Where tick 0's time went, in ms. Tick 0 is structurally different
+        # from every other tick — first fetch on each stream, first write on
+        # each channel — and it is the tick that drags a short episode's
+        # average rate down, so it is always accounted for.
+        self._first_tick_profile: Dict[str, float] = {}
 
         # Pedal-mode state.
         self.pedal_key_press_times: Dict[str, float] = {}
@@ -190,30 +215,121 @@ class BaseRecorder:
 
     # ─── Action resolution (pure logic) ────────────────────────────────────
 
-    def _resolve_action(self, joint_pos: Dict[str, Any]) -> Dict[str, Any]:
-        """Resolve action per the three-step priority:
-        current_action > last_action > observation (joint_pos). Mutates last_action.
+    def _resolve_action(
+        self, joint_pos: Dict[str, Any]
+    ) -> tuple[Dict[str, Any], Dict[str, Any]]:
+        """Resolve action per priority: current_action > last_action >
+        observation (joint_pos). Mutates last_action.
+
+        Returns ``(resolved, meta)`` with ``meta[component] =
+        {"source": 0|1|2, "pub_ts_ns": int}`` — 0=new command, 1=repeat,
+        2=never commanded this episode (latched observation fallback);
+        pub_ts_ns is the publisher's stamp, or 0 if none. Source 2 must hold
+        for every tick before the first command, not just the latching one:
+        the fallback lands in ``last_action``, so otherwise the repeat branch
+        would report a fabricated frame as a genuine repeat.
         """
         resolved: Dict[str, Any] = {}
+        meta: Dict[str, Any] = {}
         with self.action_lock:
             for comp in JOINT_COMPONENTS:
                 if not self.record_components.get(comp, False):
                     continue
                 if comp in self.current_action:
                     resolved[comp] = self.current_action[comp]
+                    fresh = self._action_fresh.get(comp, False)
+                    meta[comp] = {
+                        "source": 0 if fresh else 1,
+                        "pub_ts_ns": self._action_pub_ts.get(comp, 0),
+                    }
+                    self._action_fresh[comp] = False
                 elif comp in self.last_action:
                     resolved[comp] = self.last_action[comp]
+                    meta[comp] = {
+                        "source": 1,
+                        "pub_ts_ns": self._action_pub_ts.get(comp, 0),
+                    }
                 elif comp in joint_pos:
                     resolved[comp] = {"pos": joint_pos[comp]}
+                    meta[comp] = {"source": 2, "pub_ts_ns": 0}
+                if comp in meta and not self._action_commanded.get(comp, False):
+                    meta[comp]["source"] = 2
                 if comp in resolved:
                     self.last_action[comp] = resolved[comp]
 
             if "chassis" in self.current_action:
                 resolved["chassis"] = self.current_action["chassis"]
+                fresh = self._action_fresh.get("chassis", False)
+                meta["chassis"] = {
+                    "source": 0 if fresh else 1,
+                    "pub_ts_ns": self._action_pub_ts.get("chassis", 0),
+                }
+                self._action_fresh["chassis"] = False
                 self.last_action["chassis"] = self.current_action["chassis"]
             elif "chassis" in self.last_action:
                 resolved["chassis"] = self.last_action["chassis"]
-        return resolved
+                meta["chassis"] = {
+                    "source": 1,
+                    "pub_ts_ns": self._action_pub_ts.get("chassis", 0),
+                }
+            else:
+                # Third branch, mirroring the joint ladder's observation
+                # fallback above. A joint copies its observed position; a
+                # planar base cannot (steering angle is not a velocity) and
+                # does not need to — an uncommanded base was told to hold
+                # still, which is exactly a zero twist. Without this the key
+                # is absent, ChassisActionProducer emits nothing, the MCAP
+                # channel is never created, and the episode comes out
+                # *missing* /chassis/action/velocity instead of carrying it
+                # as zeros.
+                resolved["chassis"] = {"vx": 0.0, "vy": 0.0, "wz": 0.0}
+                meta["chassis"] = {"source": 2, "pub_ts_ns": 0}
+            if "chassis" in meta and not self._action_commanded.get("chassis", False):
+                meta["chassis"]["source"] = 2
+        return resolved, meta
+
+    def _accumulate_action_stats(self, action_meta: Dict[str, Any]) -> None:
+        """Tally this tick's per-component action_source into the running
+        per-episode counts, and extend the per-component run-length encoding
+        of the per-tick sources.
+
+        The RLE is the only per-frame provenance an episode carries: the
+        counts alone cannot say *which* rows were fabricated. It stays cheap
+        because sources change rarely — a component never commanded over a
+        whole episode encodes as a single ``[[2, n_frames]]`` pair.
+        """
+        label = {0: "new", 1: "repeated", 2: "fallback"}
+        for comp, m in action_meta.items():
+            source = m.get("source")
+            key = label.get(source)
+            if key is None:
+                continue
+            counts = self._episode_action_counts.setdefault(
+                comp, {"new": 0, "repeated": 0, "fallback": 0}
+            )
+            counts[key] += 1
+            runs = self._episode_action_runs.setdefault(comp, [])
+            if runs and runs[-1][0] == source:
+                runs[-1][1] += 1
+            else:
+                runs.append([source, 1])
+
+    def _log_action_stats_summary(self) -> None:
+        """Log the episode's new/repeated/fallback split per component."""
+        if not self._episode_action_counts:
+            return
+        lines = []
+        for comp, c in sorted(self._episode_action_counts.items()):
+            n = sum(c.values())
+            if n == 0:
+                continue
+            lines.append(
+                f"    {comp:<12} new={c['new']:5d} ({100*c['new']/n:4.1f}%)  "
+                f"repeated={c['repeated']:5d} ({100*c['repeated']/n:4.1f}%)  "
+                f"fallback={c['fallback']:5d} ({100*c['fallback']/n:4.1f}%)"
+            )
+        if lines:
+            logger.info("📊 Action source breakdown (ground truth):\n" + "\n".join(lines))
 
     # ─── Subclass hooks (abstract) ─────────────────────────────────────────
 
@@ -236,6 +352,7 @@ class BaseRecorder:
         resolved_action: Dict[str, Any],
         observation: Dict[str, Any],
         safety_flags: Dict[str, Any],
+        action_meta: Optional[Dict[str, Any]] = None,
     ) -> None:
         raise NotImplementedError
 
@@ -277,10 +394,16 @@ class BaseRecorder:
     def _on_command_received(self, data: Dict[str, Any]) -> None:
         with self.command_lock:
             self.latest_command = data
+        # 0/missing = publisher sends no timestamp; treated as "none".
+        pub_ts = int(data.get("timestamp_ns") or 0) or None
         with self.action_lock:
             components = data.get("components", {})
             for name, value in components.items():
                 self.current_action[name] = value
+                self._action_fresh[name] = True
+                self._action_commanded[name] = True
+                if pub_ts is not None:
+                    self._action_pub_ts[name] = pub_ts
         safety_flags = data.get("safety_flags", {})
         if self.auto_stop_on_estop and self.is_recording and safety_flags.get("emergency_stop", False):
             logger.info("Emergency stop detected, ending episode")
@@ -297,6 +420,54 @@ class BaseRecorder:
             self.end_episode()
         elif command == "discard" and self.is_recording:
             self.discard_episode()
+        elif command == "arm" and not self.is_recording:
+            self._warmup_for_episode()
+
+    # ─── Pre-episode warm-up ───────────────────────────────────────────────
+
+    def _warmup_streams(self) -> None:
+        """Block until every stream this recorder reads is delivering.
+
+        Base has no streams. Subclasses that read cameras synchronously in
+        the record loop override this so the subscription hand-shake is paid
+        here rather than inside tick 0.
+        """
+        return None
+
+    def _warmup_for_episode(self) -> None:
+        """Pay the stream hand-shake before the episode clock starts.
+
+        dexcontrol's AUTO subscription policy pauses a subscriber after 5 s
+        without access, so a warm-up done at construction has decayed by the
+        time the operator presses record; tick 0 then blocks ~1.8 s on the
+        first camera fetch and that gap lands inside the data. Called from
+        start_episode (always) and on an "arm" control message (when the
+        operator begins the record hold), serialised by a lock so an arm
+        still in flight when start arrives is simply waited for. A warm-up
+        that finished within the last 2 s is not repeated: the streams are
+        still awake (2 s < the 5 s idle window), and repeating it would
+        re-pay a 5 s timeout per inactive camera on every start.
+
+        Best-effort: a failure is logged and recording proceeds, with tick 0
+        paying the hand-shake as it did before this existed.
+        """
+        with self._warmup_lock:
+            now = time.monotonic()
+            last = self._last_warmup_monotonic
+            if last is not None and now - last < 2.0:
+                return
+            started = time.perf_counter()
+            try:
+                self._warmup_streams()
+            except Exception as e:  # noqa: BLE001 — warm-up must never block recording
+                logger.warning(f"Pre-episode warm-up failed ({e}) — tick 0 will pay the hand-shake")
+            elapsed_ms = (time.perf_counter() - started) * 1e3
+            self._last_warmup_monotonic = time.monotonic()
+        if elapsed_ms >= 100.0:
+            logger.info(
+                f"Pre-episode warm-up took {elapsed_ms:.0f} ms — paid before "
+                f"tick 0, not inside it"
+            )
 
     # ─── Episode lifecycle ─────────────────────────────────────────────────
 
@@ -305,14 +476,29 @@ class BaseRecorder:
             logger.warning("Already recording, ending current episode first")
             self.end_episode()
 
+        # Before is_recording/episode_start_time, so the hand-shake never
+        # reaches the tick timeline or duration. A stop arriving during the
+        # warm-up is dropped by _on_control_received's is_recording guard
+        # (the operator presses again); nothing half-started is left behind.
+        self._warmup_for_episode()
+        if self.is_recording:
+            logger.warning("Recording started while warming up; ignoring duplicate start")
+            return
+
         self.is_recording = True
         self.transitions_in_episode = 0
+        self._reset_tick_clock()
         self.episode_start_time = time.time()
         self.episode_start_timestamp_ns = time.time_ns()
 
         with self.action_lock:
             self.current_action.clear()
             self.last_action.clear()
+            self._action_fresh.clear()
+            self._action_pub_ts.clear()
+            self._action_commanded.clear()
+        self._episode_action_counts = {}
+        self._episode_action_runs = {}
 
         self._setup_storage(metadata or {})
 
@@ -346,8 +532,9 @@ class BaseRecorder:
             self.record_thread.join(timeout=2.0)
         self.is_recording = False
         duration = time.time() - (self.episode_start_time or time.time())
-        avg_rate = self.transitions_in_episode / duration if duration > 0 else 0.0
+        avg_rate = self._measured_rate() or 0.0
 
+        self._log_action_stats_summary()
         self._finalize_storage(success=True)
 
         self.total_episodes += 1
@@ -359,7 +546,7 @@ class BaseRecorder:
             f"  📁 Directory: {self.episode_dir.name if self.episode_dir else 'N/A'}\n"
             f"  📊 Transitions: {self.transitions_in_episode}\n"
             f"  ⏱️  Duration: {duration:.1f}s\n"
-            f"  📈 Avg Rate: {avg_rate:.1f} Hz\n"
+            f"  📈 Avg Rate: {self._rate_summary()}\n"
             f"  🎯 Total Episodes: {self.total_episodes}\n"
             f"  📦 Total Transitions: {self.total_transitions}\n" + "=" * 80
         )
@@ -384,7 +571,7 @@ class BaseRecorder:
         self.is_recording = False
         duration = time.time() - (self.episode_start_time or time.time())
 
-        avg_rate = self.transitions_in_episode / duration if duration > 0 else 0.0
+        avg_rate = self._measured_rate() or 0.0
         discarded_dir_name = self.episode_dir.name if self.episode_dir else "N/A"
 
         self._finalize_storage(success=False)
@@ -397,7 +584,7 @@ class BaseRecorder:
             f"  📁 Directory: {discarded_dir_name}\n"
             f"  📊 Transitions: {self.transitions_in_episode}\n"
             f"  ⏱️  Duration: {duration:.1f}s\n"
-            f"  📈 Avg Rate: {avg_rate:.1f} Hz\n"
+            f"  📈 Avg Rate: {self._rate_summary()}\n"
             f"  ⚠️  Data was NOT saved\n" + "=" * 80
         )
 
@@ -409,6 +596,79 @@ class BaseRecorder:
             "avg_rate": f"{avg_rate:.1f}",
         })
 
+    # ─── Tick clock ────────────────────────────────────────────────────────
+
+    def _reset_tick_clock(self) -> None:
+        self._first_tick_ns = None
+        self._last_tick_ns = None
+        self._slowest_gap_ns = 0
+        self._tick_count = 0
+        self._first_tick_profile = {}
+
+    def _note_tick(self, timestamp_ns: int) -> None:
+        if self._first_tick_ns is None:
+            self._first_tick_ns = timestamp_ns
+        elif self._last_tick_ns is not None:
+            gap = timestamp_ns - self._last_tick_ns
+            if gap > self._slowest_gap_ns:
+                self._slowest_gap_ns = gap
+        self._last_tick_ns = timestamp_ns
+        self._tick_count += 1
+
+    def _measured_rate(self) -> Optional[float]:
+        """Hz achieved between the first and last tick, or None if the episode
+        is too short to have a rate.
+
+        Deliberately measured tick-to-tick rather than over the wall clock:
+        storage setup and thread start-up happen before tick 0 and are not the
+        loop's rate. A genuine stall *inside* the episode is still counted —
+        this reports honestly, it does not flatter.
+        """
+        if self._first_tick_ns is None or self._last_tick_ns is None:
+            return None
+        span_ns = self._last_tick_ns - self._first_tick_ns
+        if span_ns <= 0 or self._tick_count < 2:
+            return None
+        return (self._tick_count - 1) * 1e9 / span_ns
+
+    def _record_first_tick_profile(
+        self, t_collect: float, t_resolve: float, t_write: float, t_done: float
+    ) -> None:
+        """Store and log where tick 0 spent its time.
+
+        ``_collect_observation`` may add its own per-sensor rows first; they
+        are kept and logged alongside the phase totals.
+        """
+        self._first_tick_profile.update({
+            "collect_ms": (t_resolve - t_collect) * 1e3,
+            "resolve_ms": (t_write - t_resolve) * 1e3,
+            "write_ms": (t_done - t_write) * 1e3,
+        })
+        breakdown = ", ".join(
+            f"{k.removesuffix('_ms')} {v:.0f} ms"
+            for k, v in sorted(
+                self._first_tick_profile.items(), key=lambda kv: -kv[1]
+            )
+            if v >= 1.0
+        )
+        logger.info(f"⏱️  First tick took {(t_done - t_collect) * 1e3:.0f} ms — {breakdown}")
+
+    def _slowest_tick_ms(self) -> float:
+        return self._slowest_gap_ns / 1e6
+
+    def _rate_summary(self) -> str:
+        """``Avg Rate`` line body: achieved rate plus, when some tick badly
+        overran the period, the worst one — the number that explains a low
+        average instead of leaving the operator to guess."""
+        rate = self._measured_rate()
+        if rate is None:
+            return "n/a"
+        text = f"{rate:.1f} Hz (target {self.record_rate:.0f} Hz)"
+        slowest_ms = self._slowest_tick_ms()
+        if slowest_ms > 2000.0 / self.record_rate:  # worse than 2x the period
+            text += f" — slowest tick {slowest_ms:.0f} ms"
+        return text
+
     # ─── Record loop ───────────────────────────────────────────────────────
 
     def _record_loop(self) -> None:
@@ -416,16 +676,24 @@ class BaseRecorder:
         while self.record_running and self.is_recording:
             try:
                 timestamp_ns = time.time_ns()
+                self._note_tick(timestamp_ns)
                 with self.command_lock:
                     safety_flags = (self.latest_command or {}).get("safety_flags", {})
+                t_collect = time.perf_counter()
                 observation = self._collect_observation()
-                resolved = self._resolve_action(observation.get("joint_pos", {}))
+                t_resolve = time.perf_counter()
+                resolved, action_meta = self._resolve_action(observation.get("joint_pos", {}))
                 if self.transitions_in_episode == 0:
                     logger.info(
                         f"📊 First action - from command: {list(self.current_action.keys())}, "
                         f"resolved: {list(resolved.keys())}"
                     )
-                self._write_frame(timestamp_ns, resolved, observation, safety_flags)
+                t_write = time.perf_counter()
+                self._write_frame(timestamp_ns, resolved, observation, safety_flags, action_meta)
+                t_done = time.perf_counter()
+                if self._tick_count == 1:
+                    self._record_first_tick_profile(t_collect, t_resolve, t_write, t_done)
+                self._accumulate_action_stats(action_meta)
                 self.transitions_in_episode += 1
                 self.total_transitions += 1
             except Exception as e:

@@ -20,7 +20,6 @@ class BaseComponentProcessor(ABC):
         side: Component side ('left', 'right', or None for single components)
         config: Full configuration dictionary
         motion_manager: Shared motion manager instance
-        teleop_mode: Teleoperation mode (e.g., 'exo_joycon', 'vr')
         component_name: Full component name (e.g., 'left_arm', 'torso')
     """
 
@@ -30,7 +29,6 @@ class BaseComponentProcessor(ABC):
         config: Dict[str, Any],
         motion_manager: MotionManager,
         robot_info: RobotInfo,
-        teleop_mode: str,
     ):
         """Initialize component processor.
 
@@ -38,14 +36,12 @@ class BaseComponentProcessor(ABC):
             side: Component side ('left', 'right', or None for single components)
             config: Full configuration dictionary
             motion_manager: Shared motion manager instance
-            robot_type: Robot type identifier
-            teleop_mode: Teleoperation mode identifier
+            robot_info: Robot information
         """
         self.side = side
         self.config = config
         self.motion_manager = motion_manager
         self.robot_info = robot_info
-        self.teleop_mode = teleop_mode
 
         # Construct full component name
         if side:

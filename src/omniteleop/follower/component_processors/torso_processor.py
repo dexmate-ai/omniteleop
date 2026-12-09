@@ -21,7 +21,7 @@ class TorsoProcessor(BaseComponentProcessor):
     - Relative: Delta movement using IK to maintain head target frame position
     """
 
-    def __init__(self, side, config, motion_manager, robot_info, teleop_mode):
+    def __init__(self, side, config, motion_manager, robot_info):
         """Initialize torso processor.
 
         Args:
@@ -29,9 +29,8 @@ class TorsoProcessor(BaseComponentProcessor):
             config: Full configuration dictionary
             motion_manager: Shared motion manager instance
             robot_info: Robot information
-            teleop_mode: Teleoperation mode identifier
         """
-        super().__init__(None, config, motion_manager, robot_info, teleop_mode)
+        super().__init__(None, config, motion_manager, robot_info)
 
         # Cache joint names
         self.joint_names = self.robot_info.get_component_joints("torso")

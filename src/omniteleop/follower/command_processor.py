@@ -19,6 +19,12 @@ from omniteleop.common import get_config
 from omniteleop.common.logging import setup_logging
 from omniteleop.common.debug_display import get_debug_display
 from omniteleop.common.log_utils import suppress_loguru_module
+from omniteleop.common.config import EXO_HANDLER, exo_handler_config
+from omniteleop.common.torso_pitch import (
+    compensate_shoulder_pitch,
+    compensation_enabled,
+    torso_pitch,
+)
 from omniteleop.follower.input_handlers.base_handler import CommandMode
 from dexcomm.codecs import DictDataCodec
 from loguru import logger
@@ -56,7 +62,6 @@ class CommandProcessor:
 
     Attributes:
         config: Configuration dictionary loaded from YAML.
-        teleop_mode: Current teleoperation mode (e.g., 'exo_joycon', 'vr').
         motion_manager: MotionManager instance for kinematics and collision checking.
         input_handler: Handler for processing teleoperation inputs.
         processors: Dictionary of component processors.
@@ -104,7 +109,6 @@ class CommandProcessor:
             config_path = LIB_PATH / "configs" / f"{config_name}.yaml"
         self.config = get_config(config_path)
         self.running = False
-        self.teleop_mode = self.config.get("teleop_mode", "exo_joycon")
 
         # Initialize safety parameters
         self.safety_config = self.config.get("safety")
@@ -133,6 +137,10 @@ class CommandProcessor:
 
         # Max allowed difference (rad) between exo and init_pos before motion starts.
         self._align_threshold = 1.0
+        # The exo reports the operator's raw joint angles while the robot's
+        # arms are already compensated for torso lean, so the two are only
+        # comparable once the same offset is applied to the exo reading.
+        self._compensate_torso_pitch = compensation_enabled(self.config, self.has_torso)
 
         # Initialize arms with robot-type-specific positions
         self.motion_manager.left_arm.set_joint_pos(
@@ -193,7 +201,7 @@ class CommandProcessor:
                 "CmdSafety", rate, refresh_rate=10, precision=3
             )
 
-        logger.info(f"CommandProcessor initialized with {self.teleop_mode} mode")
+        logger.info("CommandProcessor initialized (exoskeleton + Joy-Con)")
 
     def _seed_open_hand_positions(
         self, initial_joint_positions: Optional[Dict[str, Any]]
@@ -205,8 +213,7 @@ class CommandProcessor:
         sees a consistent open hand regardless of joycon hand commands.
         """
         seeded = dict(initial_joint_positions) if initial_joint_positions else {}
-        handler_cfg = self.config.get("input_handlers", {}).get(self.teleop_mode, {})
-        hands_cfg = handler_cfg.get("hands", {})
+        hands_cfg = exo_handler_config(self.config).get("hands", {})
         for side in ("left", "right"):
             component = f"{side}_hand"
             if not self.robot_info.has_component(component):
@@ -217,7 +224,7 @@ class CommandProcessor:
             if open_pose is None:
                 logger.warning(
                     f"lock_hand_collision_avoidance: no '{side}.poses.open' under "
-                    f"input_handlers.{self.teleop_mode}.hands; hand will lock at "
+                    f"input_handlers.{EXO_HANDLER}.hands; hand will lock at "
                     "whatever default the model uses."
                 )
                 continue
@@ -239,10 +246,10 @@ class CommandProcessor:
 
         # Arms - always present
         self.processors["left_arm"] = ArmProcessor(
-            "left", self.config, self.motion_manager, self.robot_info, self.teleop_mode
+            "left", self.config, self.motion_manager, self.robot_info
         )
         self.processors["right_arm"] = ArmProcessor(
-            "right", self.config, self.motion_manager, self.robot_info, self.teleop_mode
+            "right", self.config, self.motion_manager, self.robot_info
         )
 
         # Hands - check if component exists
@@ -252,7 +259,6 @@ class CommandProcessor:
                 self.config,
                 self.motion_manager,
                 self.robot_info,
-                self.teleop_mode,
                 lock_collision_avoidance=self.lock_hand_collision_avoidance,
             )
         if self.robot_info.has_component("right_hand"):
@@ -261,7 +267,6 @@ class CommandProcessor:
                 self.config,
                 self.motion_manager,
                 self.robot_info,
-                self.teleop_mode,
                 lock_collision_avoidance=self.lock_hand_collision_avoidance,
             )
 
@@ -272,7 +277,6 @@ class CommandProcessor:
                 self.config,
                 self.motion_manager,
                 self.robot_info,
-                self.teleop_mode,
             )
         if self.robot_info.has_head:
             self.processors["head"] = HeadProcessor(
@@ -280,7 +284,6 @@ class CommandProcessor:
                 self.config,
                 self.motion_manager,
                 self.robot_info,
-                self.teleop_mode,
             )
         if self.robot_info.has_chassis:
             self.processors["chassis"] = ChassisProcessor(
@@ -288,51 +291,29 @@ class CommandProcessor:
                 self.config,
                 self.motion_manager,
                 self.robot_info,
-                self.teleop_mode,
             )
 
         logger.debug(f"Initialized processors: {list(self.processors.keys())}")
 
     def _create_input_handler(self) -> Optional[BaseInputHandler]:
-        """Create input handler based on configured teleoperation mode.
+        """Create the exoskeleton + Joy-Con input handler.
 
-        Factory method that creates the appropriate input handler
-        (currently only ExoJoyconHandler) based on the teleop_mode setting.
+        This is the follower's only input path. VR paddle teleop is owned by
+        the `omni-paddle` leader (`src/omniteleop/leader/paddle_leader.py`),
+        which runs IK in-process and publishes `robot_commands` directly, so
+        `command_processor` is not in the VR path.
 
         Returns:
-            BaseInputHandler instance or None if mode is unsupported.
-
-        Note:
-            Only 'exo_joycon' is supported here. VR paddle teleop is now
-            owned by the `omni-paddle` leader process
-            (`src/omniteleop/leader/paddle_leader.py`), which subscribes to
-            dexstream's `vr/controllers` Zenoh topic, runs IK in-process,
-            and publishes `robot_commands` directly. `command_processor`
-            is no longer in the VR path.
+            The ExoJoyconHandler.
         """
-        # Get handler configuration from unified structure
-        handler_config = self.config.get("input_handlers", {}).get(self.teleop_mode, {})
-
-        if self.teleop_mode == "exo_joycon":
-            handler_config["topics"] = {
-                "exo_joints": self.config.get_topic("exo_joints"),
-                "exo_joycon": self.config.get_topic("exo_joycon"),
-            }
-            handler = ExoJoyconHandler(handler_config, self.namespace)
-            logger.info("Created ExoJoyconHandler for exoskeleton + JoyCon input")
-            return handler
-        elif self.teleop_mode == "vr":
-            raise ValueError(
-                "teleop_mode='vr' is no longer supported by command_processor. "
-                "VR paddle control is now owned by the omni-paddle leader "
-                "(src/omniteleop/leader/paddle_leader.py), which publishes "
-                "robot_commands directly. Remove 'vr' from this config or "
-                "launch omni-paddle instead."
-            )
-
-        else:
-            logger.error(f"Unsupported teleop mode: {self.teleop_mode}")
-            return None
+        handler_config = exo_handler_config(self.config)
+        handler_config["topics"] = {
+            "exo_joints": self.config.get_topic("exo_joints"),
+            "exo_joycon": self.config.get_topic("exo_joycon"),
+        }
+        handler = ExoJoyconHandler(handler_config, self.namespace)
+        logger.info("Created ExoJoyconHandler for exoskeleton + JoyCon input")
+        return handler
 
     def _setup_communication(self):
         """Configure Zenoh publishers and subscribers for robot communication.
@@ -349,9 +330,7 @@ class CommandProcessor:
         if self.input_handler:
             if not self.input_handler.initialize():
                 logger.error("Failed to initialize input handler")
-                raise RuntimeError(
-                    f"Input handler initialization failed for {self.teleop_mode}"
-                )
+                raise RuntimeError("Input handler initialization failed")
 
         # Subscribe to robot joint feedback
         robot_joints_topic = self.config.get_topic("robot_joints")
@@ -695,9 +674,6 @@ class CommandProcessor:
         """Checks whether exo arm joints are within threshold of the robot's
         current joint positions.
 
-        Only runs when teleop_mode is 'exo_joycon'. For other modes (e.g. VR)
-        alignment is not required and this returns True immediately.
-
         Compares exo against the live robot joints (not config init_pos), so
         the check is valid regardless of where the robot physically is when
         teleop starts.
@@ -706,11 +682,8 @@ class CommandProcessor:
             command: Current RobotCommand containing exo input_components.
 
         Returns:
-            True if aligned (or mode doesn't require check), False otherwise.
+            True if aligned, False otherwise.
         """
-        if self.teleop_mode != "exo_joycon":
-            return True
-
         with self._robot_joints_lock:
             robot_joints_snapshot = (
                 self.latest_robot_joints.copy() if self.latest_robot_joints else None
@@ -720,6 +693,19 @@ class CommandProcessor:
             return False
 
         joint_data = robot_joints_snapshot.get("joints", {})
+
+        # The robot's shoulders are compensated for torso lean but the exo's
+        # are not, so with a pitched torso an operator resting their arms at
+        # zero would never match and the gate would never lift. Compensate the
+        # exo the same way before comparing. Taken from the robot's own torso
+        # feedback, not the config, so the check stays valid wherever the robot
+        # actually is; absent that feedback this is 0.0 and the comparison is
+        # exactly what it was before.
+        pitch = (
+            torso_pitch(joint_data.get("torso", []))
+            if self._compensate_torso_pitch
+            else 0.0
+        )
 
         checks = [
             ("left_arm", joint_data.get("left_arm", [])),
@@ -732,16 +718,24 @@ class CommandProcessor:
             exo_pos = arm_data.get("pos", [])
             if not exo_pos or len(exo_pos) < 7:
                 return False
+            exo_pos = compensate_shoulder_pitch(exo_pos, pitch, arm_name.split("_")[0])
             for i, (exo_val, robot_val) in enumerate(zip(exo_pos, robot_pos)):
                 diff = abs(exo_val - robot_val)
                 if diff > self._align_threshold:
                     key = f"{arm_name}_{i}"
                     prev = self._last_align_log.get(key, -999)
                     if abs(diff - prev) > 0.01:
+                        # The shoulder figure is the compensated one, which
+                        # will not match what the exo itself reads out.
+                        compensated = (
+                            f" [exo shoulder {pitch:+.3f} rad for torso pitch]"
+                            if i == 0 and pitch
+                            else ""
+                        )
                         logger.warning(
                             f"[ALIGN] {arm_name} joint {i + 1} not aligned: "
                             f"exo={exo_val:.3f} robot={robot_val:.3f} diff={diff:.3f} "
-                            f"(threshold {self._align_threshold})"
+                            f"(threshold {self._align_threshold}){compensated}"
                         )
                         self._last_align_log[key] = diff
                     return False
@@ -903,8 +897,15 @@ def main(
         os._exit(0)  # Force immediate exit without cleanup (all threads killed)
 
 
-if __name__ == "__main__":
-    import sys
+def cli():
+    """Console-script entry point (``omni-*``): parse the command line into
+    :func:`main`. Calling ``main`` directly would ignore every flag."""
     import tyro
 
-    sys.exit(tyro.cli(main))
+    return tyro.cli(main)
+
+
+if __name__ == "__main__":
+    import sys
+
+    sys.exit(cli())

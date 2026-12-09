@@ -1,12 +1,5 @@
 # Copyright (C) 2025 Dexmate Inc.
-#
-# This software is dual-licensed:
-#
-# 1. GNU Affero General Public License v3.0 (AGPL-3.0)
-#    See LICENSE-AGPL for details
-#
-# 2. Commercial License
-#    For commercial licensing terms, contact: contact@dexmate.ai
+# SPDX-License-Identifier: Apache-2.0
 
 """Intervention controller for VR-based robot arm control.
 
@@ -47,6 +40,8 @@ class InterventionController:
         tracker: InterventionTracker,
         hand_open_poses: dict[str, np.ndarray] | None = None,
         hand_close_poses: dict[str, np.ndarray] | None = None,
+        torso_unlocked: bool = False,
+        gripper_rate: float = GRIPPER_RATE,
     ):
         """Initialize the intervention controller.
 
@@ -57,9 +52,19 @@ class InterventionController:
                 If None, hand control is disabled.
             hand_close_poses: Per-side close poses {"left": array, "right": array}.
                 If None, hand control is disabled.
+            torso_unlocked: Whether the IK controller's MotionManager was built
+                with the TORSO region unlocked. When it is locked the torso is
+                never read or written: MotionManager logs two warnings for
+                every attempt, and there is nothing there to sync or report.
+            gripper_rate: Speed (rad/s) the hand moves toward its open or
+                close pose while A or B is held.
         """
+        if not gripper_rate > 0:
+            raise ValueError(f"gripper_rate must be positive, got {gripper_rate}")
+        self.gripper_rate = float(gripper_rate)
         self.ik_controller = ik_controller
         self.tracker = tracker
+        self._torso_unlocked = torso_unlocked
 
         # Hand pose interpolation
         self._hand_open: dict[str, np.ndarray | None] = {s: None for s in self._SIDES}
@@ -102,7 +107,7 @@ class InterventionController:
             left_hand_qpos: Joint positions for the left hand (optional).
             right_hand_qpos: Joint positions for the right hand (optional).
             torso_qpos: Joint positions for the torso (optional). Ignored if
-                the torso region is locked in MotionManager.
+                the torso region is locked.
         """
         with self._motion_manager_lock:
             self.ik_controller.set_joint_state(left_arm_qpos, right_arm_qpos)
@@ -111,7 +116,7 @@ class InterventionController:
                     left_hand_qpos.tolist() if left_hand_qpos is not None else None,
                     right_hand_qpos.tolist() if right_hand_qpos is not None else None,
                 )
-            if torso_qpos is not None:
+            if torso_qpos is not None and self._torso_unlocked:
                 self.ik_controller.motion_manager.torso.set_joint_pos(torso_qpos)
 
     def _capture_reference_pose(self, side: str) -> None:
@@ -141,7 +146,7 @@ class InterventionController:
         """Incremental hand control from button state.
 
         A = open (move toward open pose), B = close (move toward close pose).
-        Steps by GRIPPER_RATE * dt per tick, clamped to [open, close] range.
+        Steps by gripper_rate * dt per tick, clamped to [open, close] range.
         If neither pressed, returns None (no change).
 
         Must be called with _motion_manager_lock held.
@@ -158,7 +163,7 @@ class InterventionController:
             return None
 
         dt = 1.0 / self.tracker.rate
-        step = self.GRIPPER_RATE * dt
+        step = self.gripper_rate * dt
 
         mm = self.ik_controller.motion_manager
         hand = mm.left_hand if side == "left" else mm.right_hand
@@ -276,9 +281,11 @@ class InterventionController:
 
         After an IK solve with the TORSO region unlocked, this reflects the
         positions the solver chose. Returns None when torso joints are
-        locked (MM's torso accessor returns an empty array in that case).
+        locked, without asking MotionManager (which would warn every call).
         Thread-safe.
         """
+        if not self._torso_unlocked:
+            return None
         with self._motion_manager_lock:
             torso = self.ik_controller.motion_manager.torso.get_joint_pos()
         if torso is None or len(torso) == 0:
@@ -308,6 +315,10 @@ class RealRobotInterventionController(InterventionController):
         mm_kwargs: dict | None = None,
         unlock_torso: bool = False,
         viz_only: bool = False,
+        position_scale: float = 1.0,
+        rotation_scale: float = 1.0,
+        clutch_threshold: float = InterventionTracker.TRIGGER_THRESHOLD,
+        gripper_rate: float = InterventionController.GRIPPER_RATE,
     ):
         """Initialize the real robot intervention controller.
 
@@ -328,11 +339,21 @@ class RealRobotInterventionController(InterventionController):
                 from the config's initial joint configuration. The SAPIEN
                 visualizer reflects IK output; nothing is read from or written
                 to real hardware. Implies ``visualize=True``.
+            position_scale: Scale from controller translation to EE
+                translation. See :class:`InterventionTracker`.
+            rotation_scale: Scale from controller rotation angle to EE
+                rotation angle. See :class:`InterventionTracker`.
+            clutch_threshold: Index-trigger press (0 to 1) that engages an
+                arm. See :class:`InterventionTracker`.
+            gripper_rate: Hand speed (rad/s) while A or B is held.
         """
         tracker = InterventionTracker(
             topic=topic,
             rate=rate,
             visualize=False,  # Disable tracker's own visualization
+            position_scale=position_scale,
+            rotation_scale=rotation_scale,
+            clutch_threshold=clutch_threshold,
         )
 
         regions_to_lock = ["HEAD", "BASE"] if unlock_torso else ["HEAD", "TORSO", "BASE"]
@@ -356,4 +377,6 @@ class RealRobotInterventionController(InterventionController):
             tracker=tracker,
             hand_open_poses=hand_open_poses,
             hand_close_poses=hand_close_poses,
+            torso_unlocked=unlock_torso,
+            gripper_rate=gripper_rate,
         )

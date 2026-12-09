@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 560" width="1120" height="560" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <style>
+      .h  { fill: #292929; font-size: 22px; font-weight: 700; }
+      .t  { fill: #292929; font-size: 14px; }
+      .ts { fill: #5C5C5C; font-size: 12px; }
+      .cmd { fill: #0A0A0A; font-size: 15px; font-weight: 700; font-family: ui-monospace, Menlo, Consolas, monospace; }
+      .topic { fill: #195EA3; font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+      .dev  { fill: #F5F5F5; stroke: #858585; stroke-width: 1.5; }
+      .node { fill: #FFFFFF; stroke: #0A0A0A; stroke-width: 2; }
+      .opt  { fill: #FFFFFF; stroke: #858585; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .robot { fill: #0A0A0A; }
+      .wire { stroke: #292929; stroke-width: 2; fill: none; }
+      .fb   { stroke: #858585; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+      .num  { fill: #ACED20; stroke: #0A0A0A; stroke-width: 1.5; }
+      .nt   { fill: #0A0A0A; font-size: 12px; font-weight: 700; }
+    </style>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#292929"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#858585"/></marker>
+  </defs>
+  <rect x="1" y="1" width="1118" height="558" rx="18" fill="#FFFFFF" stroke="#E6E6E6" stroke-width="2"/>
+  <text x="40" y="52" class="h">Exoskeleton + Joy-Cons: the nodes and how they connect</text>
+  <text x="40" y="78" class="ts">Green numbers are a good start order (one terminal each). Arrows are Zenoh topics, so leaders may run on a different computer on the same network.</text>
+
+  <!-- leader zone -->
+  <rect x="200" y="104" width="250" height="250" rx="14" fill="#E8ECDE"/>
+  <text x="216" y="126" class="ts">Leaders (operator side)</text>
+
+  <!-- devices -->
+  <rect x="40" y="146" width="130" height="70" rx="10" class="dev"/>
+  <text x="56" y="176" class="t" font-weight="700">Exoskeleton</text><text x="56" y="196" class="ts">USB (U2D2)</text>
+  <rect x="40" y="250" width="130" height="70" rx="10" class="dev"/>
+  <text x="56" y="280" class="t" font-weight="700">Joy-Cons</text><text x="56" y="300" class="ts">Bluetooth</text>
+
+  <!-- leader nodes -->
+  <rect x="226" y="146" width="200" height="70" rx="10" class="node"/>
+  <text x="246" y="176" class="cmd">omni-arm</text><text x="246" y="198" class="ts">reads arm joint angles</text>
+  <circle cx="420" cy="146" r="11" class="num"/><text x="416" y="150" class="nt">3</text>
+  <rect x="226" y="250" width="200" height="70" rx="10" class="node"/>
+  <text x="246" y="280" class="cmd">omni-joycon</text><text x="246" y="302" class="ts">reads buttons and sticks</text>
+  <circle cx="420" cy="250" r="11" class="num"/><text x="416" y="254" class="nt">4</text>
+  <path class="wire" d="M170 181 L222 181" marker-end="url(#a)"/>
+  <path class="wire" d="M170 285 L222 285" marker-end="url(#a)"/>
+
+  <!-- command processor -->
+  <rect x="490" y="180" width="210" height="110" rx="10" class="node"/>
+  <text x="508" y="212" class="cmd">omni-cmd</text>
+  <text x="508" y="234" class="ts">checks alignment, joint limits</text>
+  <text x="508" y="251" class="ts">and collisions; Joy-Con modes</text>
+  <text x="508" y="268" class="ts">(base, torso, head, hands)</text>
+  <circle cx="694" cy="180" r="11" class="num"/><text x="690" y="184" class="nt">2</text>
+  <path class="wire" d="M426 181 L462 181 L462 214 L486 214" marker-end="url(#a)"/>
+  <text x="432" y="172" class="topic">exo/joints</text>
+  <path class="wire" d="M426 285 L462 285 L462 256 L486 256" marker-end="url(#a)"/>
+  <text x="432" y="304" class="topic">exo/joycon</text>
+
+  <!-- robot controller -->
+  <rect x="850" y="180" width="150" height="110" rx="10" class="node"/>
+  <text x="866" y="212" class="cmd">omni-robot</text>
+  <text x="866" y="234" class="ts">smooths commands</text>
+  <text x="866" y="251" class="ts">and drives the</text><text x="866" y="268" class="ts">hardware</text>
+  <circle cx="994" cy="180" r="11" class="num"/><text x="990" y="184" class="nt">1</text>
+  <path class="wire" d="M700 222 L846 222" marker-end="url(#a)"/>
+  <text x="706" y="214" class="topic">robot/safe_commands</text>
+  
+  <path class="fb" d="M846 262 L704 262" marker-end="url(#g)"/>
+  <text x="728" y="282" class="topic" fill="#858585">robot/joints</text>
+
+  <!-- robot -->
+  <rect x="1028" y="170" width="66" height="130" rx="12" class="robot"/>
+  <circle cx="1061" cy="200" r="13" fill="#ACED20"/>
+  <rect x="1042" y="222" width="38" height="50" rx="6" fill="#5C5C5C"/>
+  <text x="1061" y="292" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700">Robot</text>
+  <path class="wire" d="M1000 235 L1024 235" marker-end="url(#a)"/>
+
+  <!-- optional nodes -->
+  <text x="40" y="400" class="t" font-weight="700">Optional</text>
+  <rect x="40" y="416" width="330" height="110" rx="10" class="opt"/>
+  <text x="60" y="446" class="cmd">omni-mcap-recorder</text>
+  <circle cx="364" cy="416" r="11" class="num"/><text x="360" y="420" class="nt">5</text>
+  <text x="60" y="468" class="ts">records joints, actions and cameras to MCAP</text>
+  <text x="60" y="486" class="ts">Hold Capture to start, Home to save</text>
+  <text x="60" y="504" class="ts">(or omni-recorder for the MDP format)</text>
+  <path class="fb" d="M590 290 L590 470 L374 470" marker-end="url(#g)"/>
+  <text x="408" y="462" class="topic" fill="#858585">recorder/control</text>
+
+  <rect x="660" y="416" width="330" height="110" rx="10" class="opt"/>
+  <text x="680" y="446" class="cmd">omni-telemetry</text>
+  <text x="680" y="468" class="ts">live joint plots in the Rerun viewer</text>
+  <text x="680" y="486" class="ts">needs omni-robot --publish-telemetry</text>
+  <path class="fb" d="M925 290 L925 412" marker-end="url(#g)"/>
+  <text x="932" y="360" class="topic" fill="#858585">robot/telemetry</text>
+</svg>

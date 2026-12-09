@@ -396,5 +396,15 @@ def main(
     return 0
 
 
+def cli():
+    """Console-script entry point (``omni-*``): parse the command line into
+    :func:`main`. Calling ``main`` directly would ignore every flag."""
+    import tyro
+
+    return tyro.cli(main)
+
+
 if __name__ == "__main__":
-    sys.exit(tyro.cli(main))
+    import sys
+
+    sys.exit(cli())

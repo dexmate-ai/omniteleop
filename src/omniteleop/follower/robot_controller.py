@@ -17,6 +17,11 @@ from omniteleop import LIB_PATH
 from omniteleop.common import get_config
 from omniteleop.common.logging import setup_logging
 from omniteleop.common.debug_display import get_debug_display
+from omniteleop.common.torso_pitch import (
+    compensate_shoulder_pitch,
+    compensation_enabled,
+    torso_pitch,
+)
 from omniteleop.common.filters import MultiChannelFilter
 from omniteleop.common.trajectory_interpolator import TrajectoryInterpolator
 from omniteleop.common.ruckig_trajectory import (
@@ -400,7 +405,38 @@ class RobotController:
                         robot_component, init_pos
                     )
 
+        self._compensate_home_arms()
         logger.debug(f"Home positions parsed: {list(self.home_positions.keys())}")
+
+    def _compensate_home_arms(self) -> None:
+        """Offset the arms' home shoulder pitch by the home torso's lean.
+
+        The torso is driven to this same home pose on startup, so the arms
+        must home to where that lean puts them rather than to the raw config
+        angles — otherwise the robot starts out in a different pose from the
+        one every later command is compensated into, and an exo held at rest
+        does not match it.
+
+        Compensates against the config's home torso rather than live
+        feedback: this runs before the robot has moved, and the home pose is
+        where the torso is about to be.
+        """
+        if not compensation_enabled(self.config, self.has_torso):
+            return
+        torso_home = self.home_positions.get("torso")
+        if torso_home is None:
+            return
+
+        pitch = torso_pitch(torso_home)
+        for component, side in (("left_arm", "left"), ("right_arm", "right")):
+            home = self.home_positions.get(component)
+            if home is not None:
+                self.home_positions[component] = compensate_shoulder_pitch(
+                    home, pitch, side
+                )
+        logger.info(
+            f"Home arm poses compensated for {pitch:+.3f} rad of torso pitch"
+        )
 
     def _move_to_home(self) -> None:
         """Move robot to home using collision-aware OMPL planning for the arms.
@@ -1149,5 +1185,15 @@ def main(
     return 0
 
 
+def cli():
+    """Console-script entry point (``omni-*``): parse the command line into
+    :func:`main`. Calling ``main`` directly would ignore every flag."""
+    import tyro
+
+    return tyro.cli(main)
+
+
 if __name__ == "__main__":
-    sys.exit(tyro.cli(main))
+    import sys
+
+    sys.exit(cli())

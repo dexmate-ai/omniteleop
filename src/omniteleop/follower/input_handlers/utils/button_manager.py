@@ -196,6 +196,7 @@ class ButtonCombo:
     simultaneous_window: float = 0.5  # Time window for "simultaneous" presses
     grace_period: float = 0.1  # Grace period for brief button release (to handle noise)
     on_triggered: Optional[Callable[[], None]] = None
+    on_started: Optional[Callable[[], None]] = None  # fires once when the hold begins
 
     # Internal state
     _combo_start_time: Optional[float] = field(default=None, init=False)
@@ -236,6 +237,8 @@ class ButtonCombo:
                 logger.info(
                     f"{self.name} combo started - hold for {self.hold_duration}s"
                 )
+                if self.on_started:
+                    self.on_started()
 
                 if self.hold_duration == 0:
                     # Instant trigger
@@ -256,8 +259,14 @@ class ButtonCombo:
                 if self.on_triggered:
                     self.on_triggered()
 
-                # Reset the combo so it doesn't trigger again until buttons are released
-                self._combo_start_time = None
+                # Keep the start time. _combo_triggered then holds the combo
+                # quiet until the buttons are released for longer than the
+                # grace period, which is what re-arms it (via _reset). Clearing
+                # the start time here used to re-arm it while still held: the
+                # simultaneous-press check saw an old first press, reset, and
+                # the combo fired again every hold_duration — a held record
+                # button started and then saved an episode, and a held e-stop
+                # toggled itself back off.
                 return ButtonEvent.HELD
             elif not self._combo_triggered:
                 return ButtonEvent.HOLDING
@@ -372,6 +381,7 @@ class ButtonManager:
         require_simultaneous: bool = True,
         grace_period: float = 0.1,
         on_triggered: Optional[Callable[[], None]] = None,
+        on_started: Optional[Callable[[], None]] = None,
     ) -> ButtonCombo:
         """
         Add a button combination.
@@ -383,6 +393,7 @@ class ButtonManager:
             require_simultaneous: If buttons must be pressed together
             grace_period: Grace period for brief button release
             on_triggered: Callback when combo triggers
+            on_started: Callback when the hold begins
 
         Returns:
             The created ButtonCombo
@@ -394,6 +405,7 @@ class ButtonManager:
             require_simultaneous=require_simultaneous,
             grace_period=grace_period,
             on_triggered=on_triggered,
+            on_started=on_started,
         )
         self.combos[name] = combo
         return combo

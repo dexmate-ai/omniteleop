@@ -20,7 +20,6 @@ class HandProcessor(BaseComponentProcessor):
         config,
         motion_manager,
         robot_info,
-        teleop_mode,
         lock_collision_avoidance: bool = False,
     ):
         """Initialize hand processor.
@@ -30,14 +29,13 @@ class HandProcessor(BaseComponentProcessor):
             config: Full configuration dictionary
             motion_manager: Shared motion manager instance
             robot_info: Robot information
-            teleop_mode: Teleoperation mode identifier
             lock_collision_avoidance: If True, hand joints are locked in the
                 MotionManager (excluded from the reduced pinocchio model). The
                 processor still publishes joycon commands to the robot but
                 bypasses MotionManager state updates and clipping.
         """
         assert side in ["left", "right"], "Hand side must be 'left' or 'right'"
-        super().__init__(side, config, motion_manager, robot_info, teleop_mode)
+        super().__init__(side, config, motion_manager, robot_info)
         self.lock_collision_avoidance = lock_collision_avoidance
         # Cache joint names
         self.joint_names = self.robot_info.get_component_joints(f"{side}_hand")

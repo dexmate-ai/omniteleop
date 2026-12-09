@@ -1317,7 +1317,7 @@ class TeleopApp:
                 *ns_args,
                 *debug_args,
                 "--record-mode",
-                "pedal",
+                "joycon",
             ])
 
         # No leader scripts in rpi_mode — exo lives on a remote machine.
@@ -1731,7 +1731,16 @@ class TeleopApp:
                     try:
                         left = self.robot.left_arm.get_joint_pos().tolist()
                         right = self.robot.right_arm.get_joint_pos().tolist()
-                        self.state_checker.update_robot_joints(left, right)
+                        # The torso too: the arms' shoulders are compensated
+                        # for its lean, so without it the ALIGN comparison is
+                        # out by that much and the UI sticks on "Aligning"
+                        # after the command processor has lifted the gate.
+                        torso = []
+                        try:
+                            torso = self.robot.torso.get_joint_pos().tolist()
+                        except Exception:
+                            pass
+                        self.state_checker.update_robot_joints(left, right, torso)
                     except Exception:
                         pass
                 robot_state = self.state_checker.get_state()

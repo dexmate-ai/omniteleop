@@ -13,6 +13,11 @@ from typing import Dict, List, Optional, Tuple
 from loguru import logger
 
 from omniteleop.common.platform import AUTO, find_serial_port, joycons_present
+from omniteleop.common.torso_pitch import (
+    compensate_shoulder_pitch,
+    compensation_enabled,
+    torso_pitch,
+)
 
 
 class StateChecker:
@@ -122,6 +127,10 @@ class StateChecker:
         # Latest robot joint positions, updated externally via update_robot_joints().
         self._robot_left_joints: List[float] = []
         self._robot_right_joints: List[float] = []
+        # The torso too, because every exo-versus-robot comparison below has
+        # to account for the lean the robot's arms are already compensated
+        # for. Empty until the caller supplies it, which means no compensation.
+        self._robot_torso_joints: List[float] = []
 
         # Diagnosis details populated on each call to _check_active_conditions.
         self._diagnosis_details: dict = {}
@@ -134,9 +143,14 @@ class StateChecker:
         # Used by the init_pos ALIGN criterion — if any exo joint drifts more
         # than INIT_POS_ALIGN_THRESHOLD from init_pos, CommandProcessor will
         # refuse to start motion, so we report ALIGN.
+        # Whether exo-versus-robot comparisons compensate for torso lean.
+        # Resolved once here: the command processor gates motion on the
+        # compensated comparison, and this class exists to mirror that gate.
+        self._compensate_torso_pitch: bool = False
         try:
             from omniteleop.common import get_config
             _cfg = get_config()
+            self._compensate_torso_pitch = compensation_enabled(_cfg, has_torso=True)
             _recorder = (_cfg.get("recorder") or {})
             _rec_components = (_recorder.get("components") or {})
             self.exo_port = (_cfg.get_leader_arms() or {}).get("port", AUTO)
@@ -654,8 +668,12 @@ class StateChecker:
         if not robot_left or not robot_right:
             return False
 
-        left_aligned = self._arm_within_threshold(left, robot_left)
-        right_aligned = self._arm_within_threshold(right, robot_right)
+        left_aligned = self._arm_within_threshold(
+            self._exo_in_robot_frame(left, is_left=True), robot_left
+        )
+        right_aligned = self._arm_within_threshold(
+            self._exo_in_robot_frame(right, is_left=False), robot_right
+        )
 
         return left_aligned and right_aligned
 
@@ -690,7 +708,9 @@ class StateChecker:
         """
         self._motion_started_latch = False
 
-    def update_robot_joints(self, left: List[float], right: List[float]) -> None:
+    def update_robot_joints(
+        self, left: List[float], right: List[float], torso: List[float] | None = None
+    ) -> None:
         """Updates the cached robot joint positions used for proximity checks.
 
         Should be called by the owner (e.g. recorder_backend) before each
@@ -700,9 +720,29 @@ class StateChecker:
         Args:
             left:  Current left arm joint positions in radians.
             right: Current right arm joint positions in radians.
+            torso: Current torso joint positions in radians, when the robot
+                has one. Needed because the arms' shoulders are compensated
+                for its lean; without it the comparisons stay uncompensated.
         """
         self._robot_left_joints = left
         self._robot_right_joints = right
+        self._robot_torso_joints = list(torso or [])
+
+    def _exo_in_robot_frame(self, exo: List[float], is_left: bool) -> List[float]:
+        """The exo reading as the robot's own joints express it.
+
+        The robot's shoulders carry the torso's lean; the operator's do not.
+        Comparing the two raw leaves the shoulder out by the lean — on the
+        suction robot about 1.68 rad — so the app reports ALIGN while the
+        command processor, which compensates, has already lifted the gate.
+
+        Compensates only when a torso reading has been supplied and the
+        config asks for it, so anything else compares exactly as before.
+        """
+        if not self._robot_torso_joints or not self._compensate_torso_pitch:
+            return list(exo)
+        pitch = torso_pitch(self._robot_torso_joints)
+        return compensate_shoulder_pitch(exo, pitch, "left" if is_left else "right")
 
     def _check_exo_proximity_to_robot(self) -> bool:
         """Checks if exo joints are within ESTOP_ALIGN_THRESHOLD of robot joints.
@@ -724,8 +764,8 @@ class StateChecker:
             return False
 
         sides = (
-            ("left", exo_joints.get("left", []), robot_left),
-            ("right", exo_joints.get("right", []), robot_right),
+            ("left", self._exo_in_robot_frame(exo_joints.get("left", []), True), robot_left),
+            ("right", self._exo_in_robot_frame(exo_joints.get("right", []), False), robot_right),
         )
         for side, exo, robot in sides:
             if not exo or not robot:
@@ -774,6 +814,10 @@ class StateChecker:
         """
         out: List[str] = []
         robot_pos = self._robot_left_joints if is_left else self._robot_right_joints
+        # Hardware limits judge the operator's actual arm, so they read the raw
+        # exo; the distance-from-robot reason compares against the robot and so
+        # reads the compensated one.
+        compared = self._exo_in_robot_frame(joints, is_left)
         for i, key in enumerate(self._get_limit_keys(is_left)):
             lo, hi = self.JOINT_LIMITS[key]
             if not (lo <= joints[i] <= hi):
@@ -782,7 +826,7 @@ class StateChecker:
                 )
                 continue
             if robot_pos and i < len(robot_pos):
-                diff = abs(joints[i] - robot_pos[i])
+                diff = abs(compared[i] - robot_pos[i])
                 if diff > self.INIT_POS_ALIGN_THRESHOLD:
                     out.append(
                         f"{key}: {joints[i]:.3f} rad — off robot pos "

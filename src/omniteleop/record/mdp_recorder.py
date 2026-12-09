@@ -17,7 +17,7 @@ import pickle
 import shutil
 import json
 from pathlib import Path
-from typing import Dict, Any, Tuple
+from typing import Dict, Any, Optional, Tuple
 from dataclasses import dataclass
 from datetime import datetime
 from multiprocessing import Pool
@@ -33,6 +33,7 @@ from dexcontrol.core.config import get_robot_config
 from omniteleop.common import get_config
 from omniteleop.common.logging import setup_logging
 from omniteleop.record.base_recorder import JOINT_COMPONENTS, BaseRecorder
+from omniteleop.record.sensors import HeadCamera, WristCamera, warmup_sensors
 
 
 def _save_single_image(args: Tuple[str, np.ndarray, bool, int]) -> None:
@@ -254,10 +255,36 @@ class MDPRecorder(BaseRecorder):
             # component (e.g. left_hand on a vega_1u / vega_1p).
             self._drop_unavailable_components(self.robot)
             if self.save_images:
-                self.robot.sensors.head_camera.wait_for_active(timeout=5.0)
+                self._warmup_cameras()
         except Exception as e:
             logger.error(f"Failed to initialize robot: {e}")
             self.robot = None
+
+    def _warmup_cameras(self) -> None:
+        """Block until every camera we record is delivering frames.
+
+        Waiting only on the head camera left the wrist streams to hand-shake
+        inside record tick 0, which stalled the loop for most of a second and
+        pulled the average rate of a short episode well under record_rate.
+        """
+        cameras = [HeadCamera(image_resolution=self.image_resolution)]
+        for side in ("left", "right"):
+            if self.record_components.get(f"{side}_wrist_rgb"):
+                cameras.append(
+                    WristCamera(side=side, image_resolution=self.image_resolution)
+                )
+        keep = set().union(*(cam.topics for cam in cameras))
+        inactive = warmup_sensors(tuple(cameras), self.robot, keep)
+        if inactive:
+            logger.warning(
+                f"Streams still inactive after warm-up: {', '.join(inactive)} — "
+                f"their first frame will be fetched on the first record tick"
+            )
+
+    def _warmup_streams(self) -> None:
+        # Same guard as initialize(): no cameras to warm without images or a robot.
+        if self.save_images and self.robot is not None:
+            self._warmup_cameras()
 
     # ─── Hooks ─────────────────────────────────────────────────────────────
 
@@ -311,12 +338,16 @@ class MDPRecorder(BaseRecorder):
         return observation
 
     def _write_frame(self, timestamp_ns: int, resolved_action: Dict[str, Any],
-                     observation: Dict[str, Any], safety_flags: Dict[str, Any]) -> None:
+                     observation: Dict[str, Any], safety_flags: Dict[str, Any],
+                     action_meta: Optional[Dict[str, Any]] = None) -> None:
+        frame_metadata = {"safety_flags": safety_flags, "transition_num": self.transitions_in_episode}
+        if action_meta is not None:
+            frame_metadata["action_source"] = action_meta
         self._episode.append(
             timestamp_ns=timestamp_ns,
             observation=observation,
             action=resolved_action,
-            frame_metadata={"safety_flags": safety_flags, "transition_num": self.transitions_in_episode},
+            frame_metadata=frame_metadata,
         )
 
     def _finalize_storage(self, success: bool) -> None:
@@ -387,5 +418,15 @@ def main(
     return 0
 
 
+def cli():
+    """Console-script entry point (``omni-*``): parse the command line into
+    :func:`main`. Calling ``main`` directly would ignore every flag."""
+    import tyro
+
+    return tyro.cli(main)
+
+
 if __name__ == "__main__":
-    sys.exit(tyro.cli(main))
+    import sys
+
+    sys.exit(cli())

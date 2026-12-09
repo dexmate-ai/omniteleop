@@ -23,6 +23,7 @@ from __future__ import annotations
 import random
 import shutil
 import sys
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
@@ -60,7 +61,19 @@ from omniteleop.record.sensors import (
     Reading,
     StateSensor,
     state_sensors,
+    warmup_sensors,
 )
+
+
+def _sensor_label(sensor: Any) -> str:
+    """Readable, unique-per-instance name for a sensor descriptor — the two
+    WristCameras would otherwise collide on their class name."""
+    name = type(sensor).__name__
+    for attr in ("side", "component"):
+        value = getattr(sensor, attr, None)
+        if value:
+            return f"{name}[{value}]"
+    return name
 
 
 class MCAPRecorder(BaseRecorder):
@@ -150,18 +163,69 @@ class MCAPRecorder(BaseRecorder):
             f"({len(self._spec.signals)}/{len(full_spec.signals)} signals after filter)"
         )
 
-        # 4) Wait for any head-camera stream we plan to read.
-        head_topics = {
-            "/camera/head_left/rgb/video",
-            "/camera/head_right/rgb/video",
-            "/camera/head_left/depth",
-        }
-        if head_topics & set(self._spec.topics()):
-            logger.info("Waiting for camera streams...")
-            if self.robot.sensors.head_camera.wait_for_active(timeout=5.0):
-                logger.info("Camera streams active")
-            else:
-                logger.warning("Some camera streams may not be active")
+        # 4) Warm every stream we intend to read — head *and* wrist. They are
+        #    fetched synchronously in the record loop, so a stream still
+        #    handshaking when start_episode() fires stalls tick 0 and shows up
+        #    as a gap in the data and a low average rate.
+        self._warmup_streams()
+
+        # 5) Pay the video-encoder start-up cost now rather than in the first
+        #    episode's tick 0.
+        self._prewarm_video_encoders()
+
+    def _warmup_streams(self) -> None:
+        """Block until every stream in the active Spec is delivering."""
+        logger.info("Waiting for sensor streams...")
+        inactive = warmup_sensors(self._state_sensors, self.robot, set(self._spec.topics()))
+        if inactive:
+            logger.warning(
+                f"Streams still inactive after warm-up: {', '.join(inactive)} — "
+                f"their first frame will be fetched on the first record tick"
+            )
+        else:
+            logger.info("Sensor streams active")
+
+    def _prewarm_video_encoders(self) -> Optional[float]:
+        """Encode one throwaway frame per video topic into a temp episode.
+
+        SVT-AV1 configures an encoder lazily, on the first ``write`` to each
+        topic. Measured on four 640x480 streams that costs ~540 ms, of which
+        ~270 ms is a one-off the whole process shares; left alone it lands in
+        the first tick of the first episode. The temp episode is deleted
+        straight away — the warmed codec state is the only thing kept.
+        """
+        if self._spec is None:
+            return None
+        video = [
+            sig for sig in self._spec.signals
+            if isinstance(sig.container, CompressedVideoSpec)
+        ]
+        if not video:
+            return None
+        started = time.perf_counter()
+        tmp_dir = Path(tempfile.mkdtemp(prefix="omniteleop-codec-warmup-"))
+        try:
+            writer = Writer(tmp_dir / "episode", restrict(self._spec, {s.topic for s in video}))
+            frame = np.zeros((self._video_height, self._video_width, 3), dtype=np.uint8)
+            now = time.time_ns()
+            for sig in video:
+                writer.set_runtime_metadata(
+                    sig.topic, width=self._video_width, height=self._video_height,
+                )
+            for sig in video:
+                writer.write(sig.topic, frame, now, now)
+            writer.close()
+            elapsed_ms = (time.perf_counter() - started) * 1e3
+            logger.info(
+                f"Warmed video encoders for {len(video)} stream(s) in {elapsed_ms:.0f} ms"
+            )
+            return elapsed_ms
+        except Exception as e:  # noqa: BLE001 — warm-up must never block startup
+            # Loud: a silent no-op here looks exactly like a working warm-up.
+            logger.warning(f"Video encoder warm-up failed ({e}) — first tick will pay it")
+            return None
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
 
     # ─── Storage hooks ─────────────────────────────────────────────────────
 
@@ -243,6 +307,8 @@ class MCAPRecorder(BaseRecorder):
             return
         if not success and self._episode_metadata is not None:
             self._episode_metadata.collection.success = False
+        if success:
+            self._write_action_source_stats()
         try:
             self._writer.close()
         except Exception as e:
@@ -257,6 +323,31 @@ class MCAPRecorder(BaseRecorder):
             except Exception as e:
                 logger.warning(f"Failed to delete episode directory: {e}")
 
+    def _write_action_source_stats(self) -> None:
+        """Dump per-component new/repeated/fallback tick counts, plus the
+        run-length-encoded per-frame source, to ``action_source_stats.json``
+        beside episode.mcap.
+
+        ``runs`` is a list of ``[source, count]`` pairs covering every tick in
+        order, so a consumer can tell which individual rows were fabricated
+        rather than only how many were. Its counts sum to the three counters.
+        """
+        if not self.episode_dir or not self._episode_action_counts:
+            return
+        try:
+            import json
+
+            components = {
+                comp: {**counts, "runs": self._episode_action_runs.get(comp, [])}
+                for comp, counts in self._episode_action_counts.items()
+            }
+            path = self.episode_dir / "action_source_stats.json"
+            path.write_text(
+                json.dumps({"version": 2, "components": components}, indent=2)
+            )
+        except Exception as e:  # noqa: BLE001 — best-effort diagnostic sidecar
+            logger.warning(f"Failed to write action_source_stats.json: {e}")
+
     # ─── Per-tick collect + write ──────────────────────────────────────────
 
     def _collect_observation(self) -> Dict[str, Any]:
@@ -269,10 +360,19 @@ class MCAPRecorder(BaseRecorder):
         readings: list[Reading] = []
         if self.robot is not None and self._spec is not None:
             keep = set(self._spec.topics())
+            # Tick 0 is the one that stalls; time each stream individually so
+            # the log names the offender instead of one lumped total.
+            profile = self._tick_count == 1
             for sensor in self._state_sensors:
                 if not sensor.is_present(self.robot):
                     continue
+                if not profile:
+                    readings.extend(sensor.collect(self.robot, keep))
+                    continue
+                started = time.perf_counter()
                 readings.extend(sensor.collect(self.robot, keep))
+                elapsed_ms = (time.perf_counter() - started) * 1e3
+                self._first_tick_profile[f"{_sensor_label(sensor)}_ms"] = elapsed_ms
 
         joint_pos: Dict[str, list[float]] = {}
         for r in readings:
@@ -287,17 +387,22 @@ class MCAPRecorder(BaseRecorder):
         resolved_action: Dict[str, Any],
         observation: Dict[str, Any],
         safety_flags: Dict[str, Any],
+        action_meta: Optional[Dict[str, Any]] = None,
     ) -> None:
         if self._writer is None or self._spec is None:
             return
         keep = set(self._spec.topics())
 
         for r in observation.get("readings", ()):
-            self._writer.write(r.topic, r.value, r.publish_ts_ns, timestamp_ns)
+            # A literal 0 would poison timestamp-sorted consumers (same below);
+            # ``runs`` in action_source_stats.json tells substituted from real.
+            pub_ts = r.publish_ts_ns or timestamp_ns
+            self._writer.write(r.topic, r.value, pub_ts, timestamp_ns)
 
         for producer in ACTION_PRODUCERS:
-            for r in producer.collect(resolved_action, keep):
-                self._writer.write(r.topic, r.value, timestamp_ns, timestamp_ns)
+            for r in producer.collect(resolved_action, keep, action_meta):
+                pub_ts = r.publish_ts_ns or timestamp_ns
+                self._writer.write(r.topic, r.value, pub_ts, timestamp_ns)
 
     def cleanup(self) -> None:
         super().cleanup()
@@ -331,5 +436,15 @@ def main(
     return 0
 
 
+def cli():
+    """Console-script entry point (``omni-*``): parse the command line into
+    :func:`main`. Calling ``main`` directly would ignore every flag."""
+    import tyro
+
+    return tyro.cli(main)
+
+
 if __name__ == "__main__":
-    sys.exit(tyro.cli(main))
+    import sys
+
+    sys.exit(cli())

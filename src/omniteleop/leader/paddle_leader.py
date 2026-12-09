@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -48,11 +49,97 @@ _NODE_NAME = "paddle_leader"
 _BOOTSTRAP_POLL_INTERVAL_S = 0.05
 _BOOTSTRAP_TIMEOUT_S = 10.0
 
-# Software-estop gesture timings. Match the shape of the combo that used
-# to live inside VRController's ButtonManager (both thumbstick_click held
-# for 1.0s with a 0.1s grace period for finger wobble).
-_ESTOP_HOLD_DURATION_S = 1.0
-_ESTOP_GRACE_PERIOD_S = 0.1
+
+def resolve_motion_scales(
+    config: dict,
+    position_scale: float | None = None,
+    rotation_scale: float | None = None,
+) -> tuple[float, float]:
+    """Pick the controller-to-robot motion scales.
+
+    Each comes from the explicit argument when given (command line), else
+    ``input_handlers.vr.position_scale`` / ``rotation_scale`` in the config,
+    else 1.0 (the robot copies the controller's motion exactly).
+
+    Args:
+        config: Full configuration (anything with a ``get``).
+        position_scale: Override for the translation scale.
+        rotation_scale: Override for the rotation-angle scale.
+
+    Returns:
+        ``(position_scale, rotation_scale)``.
+
+    Raises:
+        ValueError: If either resolved scale is not positive.
+    """
+    vr_cfg = (config.get("input_handlers", {}) or {}).get("vr", {}) or {}
+    resolved = (
+        float(position_scale if position_scale is not None
+              else vr_cfg.get("position_scale", 1.0)),
+        float(rotation_scale if rotation_scale is not None
+              else vr_cfg.get("rotation_scale", 1.0)),
+    )
+    for name, value in zip(("position_scale", "rotation_scale"), resolved):
+        if not value > 0:
+            raise ValueError(f"{name} must be positive, got {value}")
+    return resolved
+
+
+@dataclass(frozen=True)
+class PaddleSettings:
+    """Paddle tuning read from ``input_handlers.vr`` (defaults in brackets).
+
+    Attributes:
+        clutch_threshold: Index-trigger press, 0 to 1, that engages an arm
+            ``[0.5]``.
+        gripper_rate: Hand speed in rad/s while A or B is held ``[0.8]``.
+        estop_hold_duration: Seconds both thumbstick clicks must be held to
+            toggle the software e-stop (``button_timings``) ``[1.0]``.
+        estop_grace_period: Seconds one click may drop out without
+            aborting that hold (``button_timings.combo_grace_period``)
+            ``[0.1]``.
+    """
+
+    clutch_threshold: float = 0.5
+    gripper_rate: float = 0.8
+    estop_hold_duration: float = 1.0
+    estop_grace_period: float = 0.1
+
+
+def resolve_paddle_settings(config: Any) -> PaddleSettings:
+    """Read :class:`PaddleSettings` from the config, checking each value.
+
+    Args:
+        config: Full configuration (anything with a ``get``).
+
+    Raises:
+        ValueError: If a value is out of range.
+    """
+    vr_cfg = (config.get("input_handlers", {}) or {}).get("vr", {}) or {}
+    timings = vr_cfg.get("button_timings", {}) or {}
+    defaults = PaddleSettings()
+    settings = PaddleSettings(
+        clutch_threshold=float(vr_cfg.get("clutch_threshold", defaults.clutch_threshold)),
+        gripper_rate=float(vr_cfg.get("gripper_rate", defaults.gripper_rate)),
+        estop_hold_duration=float(
+            timings.get("estop_hold_duration", defaults.estop_hold_duration)
+        ),
+        estop_grace_period=float(
+            timings.get("combo_grace_period", defaults.estop_grace_period)
+        ),
+    )
+    if not 0.0 < settings.clutch_threshold < 1.0:
+        raise ValueError(
+            f"clutch_threshold must be between 0 and 1, got {settings.clutch_threshold}"
+        )
+    for name in ("gripper_rate", "estop_hold_duration"):
+        if not getattr(settings, name) > 0:
+            raise ValueError(f"{name} must be positive, got {getattr(settings, name)}")
+    if settings.estop_grace_period < 0:
+        raise ValueError(
+            f"combo_grace_period must not be negative, got {settings.estop_grace_period}"
+        )
+    return settings
 
 
 def build_paddle_payload(
@@ -151,8 +238,8 @@ class PaddleLeader:
 
     The leader also subscribes directly to `robot_joints` so it can seed
     the intervention controller's motion manager with live joint state on
-    startup and periodically re-sync during the loop. Without that seed,
-    IK deltas are computed against a stale origin and the first
+    startup and on every tick while no side is tracking. Without that
+    seed, IK deltas are computed against a stale origin and the first
     clutch-in snaps the arms.
     """
 
@@ -167,6 +254,8 @@ class PaddleLeader:
         custom_urdf: str | None = None,
         unlock_torso: bool = False,
         torso_damping: float | None = None,
+        position_scale: float | None = None,
+        rotation_scale: float | None = None,
     ) -> None:
         self.debug = debug
         self.namespace = namespace
@@ -197,8 +286,11 @@ class PaddleLeader:
             else int(rates.get("input_rate", 40))
         )
         self.publish_rate = resolved_rate
-        self.sync_interval = float(rates.get("sync_interval", 1.0))
         self.rate_limiter = RateLimiter(resolved_rate)
+        self.position_scale, self.rotation_scale = resolve_motion_scales(
+            self.config, position_scale, rotation_scale
+        )
+        self.settings = resolve_paddle_settings(self.config)
 
         # Paddle-mode IK stack. Internally owns a VRSubscriber on the same
         # vr/controllers topic and a Robot instance used for FK/IK only.
@@ -217,13 +309,18 @@ class PaddleLeader:
             mm_kwargs=mm_kwargs or None,
             unlock_torso=unlock_torso,
             viz_only=self.viz_only,
+            position_scale=self.position_scale,
+            rotation_scale=self.rotation_scale,
+            clutch_threshold=self.settings.clutch_threshold,
+            gripper_rate=self.settings.gripper_rate,
         )
 
         if self.reverse_parity:
             install_reverse_parity(self.intervention_controller.tracker)
 
         # Software e-stop gesture state. Toggled by holding both
-        # thumbstick_click buttons simultaneously for _ESTOP_HOLD_DURATION_S.
+        # thumbstick_click buttons simultaneously for
+        # settings.estop_hold_duration.
         # Independent of `dexcontrol.Robot.estop` (which is hardware); this
         # flag just drives `safety_flags.emergency_stop` on the outgoing
         # robot_commands payload.
@@ -240,7 +337,6 @@ class PaddleLeader:
         # is side-effect-free on its comms surface beyond Node().
         self.command_pub = None
         self._joints_sub = None
-        self._last_sync_time: float = 0.0
 
         logger.info(
             f"PaddleLeader constructed (vr_topic={self.vr_topic}, "
@@ -417,7 +513,6 @@ class PaddleLeader:
             right_hand_qpos=right_hand,
             torso_qpos=torso,
         )
-        self._last_sync_time = time.monotonic()
 
     def _bootstrap(self, timeout_s: float = _BOOTSTRAP_TIMEOUT_S) -> None:
         """Block until joint feedback has arrived, then seed the
@@ -452,8 +547,8 @@ class PaddleLeader:
         """Tick the software-estop combo state machine.
 
         Rule: both `thumbstick_click` held simultaneously for
-        `_ESTOP_HOLD_DURATION_S` toggles `self._estop_active`. Briefly
-        releasing within `_ESTOP_GRACE_PERIOD_S` does not abort a hold in
+        `settings.estop_hold_duration` toggles `self._estop_active`. Briefly
+        releasing within `settings.estop_grace_period` does not abort a hold in
         progress — allows for small finger wobble. Once a hold has fired
         (`_estop_combo_fired`), it does not re-fire until both clicks are
         released past the grace period and re-pressed.
@@ -475,7 +570,7 @@ class PaddleLeader:
 
             if not self._estop_combo_fired:
                 held_for = now - self._estop_combo_start_time
-                if held_for >= _ESTOP_HOLD_DURATION_S:
+                if held_for >= self.settings.estop_hold_duration:
                     self._estop_combo_fired = True
                     self._estop_active = not self._estop_active
                     state = "ACTIVATED" if self._estop_active else "DEACTIVATED"
@@ -496,7 +591,7 @@ class PaddleLeader:
             return
 
         grace_elapsed = now - self._estop_combo_last_both_time
-        if grace_elapsed > _ESTOP_GRACE_PERIOD_S:
+        if grace_elapsed > self.settings.estop_grace_period:
             self._estop_combo_start_time = None
             self._estop_combo_last_both_time = None
             self._estop_combo_fired = False
@@ -516,14 +611,23 @@ class PaddleLeader:
              FK from the MM).
           2. Update the software-estop gesture state from the VR
              thumbstick clicks.
-          3. Sync the MM from live joint feedback:
-             - Every tick when NOT tracking, so the MM is fresh when
-               tracking starts next. This is the critical invariant.
-               The reference-pose capture uses MM FK; a stale MM means
-               a wrong delta origin, which manifests as clutch-in
-               jumps and post-release "momentum".
-             - Every `sync_interval` during tracking to correct IK
-               seed drift without per-frame round-trip latency.
+          3. Sync the MM from live joint feedback, every tick when NOT
+             tracking, so the MM is fresh when tracking starts next.
+             This is the critical invariant. The reference-pose capture
+             uses MM FK; a stale MM means a wrong delta origin, which
+             manifests as clutch-in jumps and post-release "momentum".
+
+             Never while tracking. Feedback lags the published command
+             by the control latency, so mid-motion it reads behind the
+             command by roughly lag x joint speed (about 14 deg at
+             60 deg/s and 230 ms). The IK target is absolute (reference
+             pose plus VR delta), so a re-seed does not move the target;
+             it only drags the solver's start back to where the robot
+             was, the step-limited local IK takes several ticks to climb
+             back, and the published command jumps backwards -- the
+             robot stops, reverses and resumes. While tracking, the MM
+             holds exactly what was last commanded, so there is no seed
+             drift to correct.
           4. Publish: while tracking, forward the intervention tuple
              as-is (the solver returns held qpos for the inactive
              side, which is correct because the MM was fresh up until
@@ -567,10 +671,8 @@ class PaddleLeader:
         if self.viz_only:
             return
 
-        # Sync discipline (see docstring above).
+        # Sync discipline (see docstring above): idle only.
         if not tracking:
-            self._sync_intervention_from_feedback()
-        elif (now_mono - self._last_sync_time) >= self.sync_interval:
             self._sync_intervention_from_feedback()
 
         # Hold target for the not-tracking branch.
@@ -625,6 +727,8 @@ def main(
     custom_urdf: str | None = None,
     unlock_torso: bool = False,
     torso_damping: float | None = None,
+    position_scale: float | None = None,
+    rotation_scale: float | None = None,
 ) -> int:
     """Console entry point for `omni-paddle`.
 
@@ -651,6 +755,12 @@ def main(
             ``torso_j1/j2/j3`` in the local Pink IK solver. The default
             (``3e4``) heavily resists torso motion; lower values let IK use
             the torso more freely. Only meaningful with ``unlock_torso=True``.
+        position_scale: Scale from controller translation to robot EE
+            translation, e.g. 0.8 moves the hand 8 cm for 10 cm of
+            controller motion. Overrides ``input_handlers.vr.position_scale``.
+        rotation_scale: Scale from controller rotation angle to robot EE
+            rotation angle, about the same axis. Overrides
+            ``input_handlers.vr.rotation_scale``.
 
     Returns:
         Process exit code. 0 on normal shutdown, 1 if initialization failed.
@@ -673,6 +783,8 @@ def main(
         custom_urdf=custom_urdf,
         unlock_torso=unlock_torso,
         torso_damping=torso_damping,
+        position_scale=position_scale,
+        rotation_scale=rotation_scale,
     )
 
     if not leader.initialize():
@@ -686,9 +798,15 @@ def main(
     return 0
 
 
+def cli():
+    """Console-script entry point (``omni-*``): parse the command line into
+    :func:`main`. Calling ``main`` directly would ignore every flag."""
+    import tyro
+
+    return tyro.cli(main)
+
+
 if __name__ == "__main__":
     import sys
 
-    import tyro
-
-    sys.exit(tyro.cli(main))
+    sys.exit(cli())

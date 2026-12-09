@@ -34,7 +34,6 @@ class HandF5D6Controller(AbstractEndEffectorController):
     """Controller for 5-finger/6-DoF dexterous hands.
 
     JoyCon Mapping:
-    - Home pose: capture (left) / home (right) button
     - Open hand: left button (left) / Y button (right)
     - Close hand: right button (left) / A button (right)
     - Pinch (thumb+index): up button (left) / X button (right)
@@ -123,12 +122,8 @@ class HandF5D6Controller(AbstractEndEffectorController):
             joint_positions = []
             # Non-modifier button controls
             if self.side == "left":
-                # Home pose
-                if joycon_input.buttons.get("capture", False):
-                    joint_positions = self.get_predefined_poses("home")
-
                 # Open hand
-                elif joycon_input.buttons.get("left", False):
+                if joycon_input.buttons.get("left", False):
                     joint_positions = self.get_predefined_poses("open")
 
                 # Close hand
@@ -144,12 +139,8 @@ class HandF5D6Controller(AbstractEndEffectorController):
                     joint_positions = self.get_predefined_poses("three_finger_pinch")
 
             else:  # right controller
-                # Home pose
-                if joycon_input.buttons.get("home", False):
-                    joint_positions = self.get_predefined_poses("home")
-
                 # Open hand
-                elif joycon_input.buttons.get("y", False):
+                if joycon_input.buttons.get("y", False):
                     joint_positions = self.get_predefined_poses("open")
 
                 # Close hand

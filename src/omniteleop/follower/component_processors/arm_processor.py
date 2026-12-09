@@ -2,7 +2,10 @@
 
 from typing import Dict, Any, List
 import numpy as np
+from loguru import logger
 
+from omniteleop.common.config import exo_handler_config
+from omniteleop.common.torso_pitch import compensate_shoulder_pitch, torso_pitch
 from omniteleop.follower.component_processors.base_processor import (
     BaseComponentProcessor,
 )
@@ -26,7 +29,7 @@ class ArmProcessor(BaseComponentProcessor):
     - Absolute and relative positioning
     """
 
-    def __init__(self, side: str, config, motion_manager, robot_info, teleop_mode):
+    def __init__(self, side: str, config, motion_manager, robot_info):
         """Initialize arm processor.
 
         Args:
@@ -34,10 +37,9 @@ class ArmProcessor(BaseComponentProcessor):
             config: Full configuration dictionary
             motion_manager: Shared motion manager instance
             robot_info: Robot information
-            teleop_mode: Teleoperation mode identifier
         """
         assert side in ["left", "right"], "Arm side must be 'left' or 'right'"
-        super().__init__(side, config, motion_manager, robot_info, teleop_mode)
+        super().__init__(side, config, motion_manager, robot_info)
 
         # Cache joint names
         self.joint_names = self.robot_info.get_component_joints(f"{side}_arm")
@@ -48,12 +50,21 @@ class ArmProcessor(BaseComponentProcessor):
         )
 
         # Torso pitch compensation configuration
-        handler_config = self.config.get("input_handlers", {}).get(teleop_mode, {})
+        handler_config = exo_handler_config(self.config)
         leader_arms_config = handler_config.get("leader_arms", {})
         self.compensate_torso_pitch = (
             self.robot_info.has_torso
             and leader_arms_config.get("compensate_torso_pitch", False)
         )
+        logger.info(
+            f"{side} arm torso-pitch compensation: "
+            f"{'on' if self.compensate_torso_pitch else 'off'} "
+            f"(has_torso={self.robot_info.has_torso}, "
+            f"flag={leader_arms_config.get('compensate_torso_pitch', False)})"
+        )
+        # Last pitch reported, so the log below fires on change rather than
+        # every tick.
+        self._logged_pitch: float | None = None
 
         # Safety limits
         self.max_joint_angle_step = np.deg2rad(10)  # Maximum 10 degrees per step
@@ -148,18 +159,18 @@ class ArmProcessor(BaseComponentProcessor):
             Compensated arm joint positions
         """
         # Only called when self.compensate_torso_pitch is True,
-        # which already verifies robot_info.has_torso
-
-        # Get torso pitch
+        # which already verifies robot_info.has_torso. The arithmetic is
+        # shared with the startup home pose and the exo alignment gate; see
+        # omniteleop.common.torso_pitch.
         torso_pos = self.motion_manager.torso.get_joint_pos()
-        torso_pitch = torso_pos[0] + torso_pos[2] - torso_pos[1]
-
-        # Apply compensation to shoulder pitch (first joint)
-        compensated = positions.copy()
-        pitch_adjustment = torso_pitch if self.side == "left" else -torso_pitch
-        compensated[0] += pitch_adjustment
-
-        return compensated
+        pitch = torso_pitch(torso_pos)
+        if self._logged_pitch is None or abs(pitch - self._logged_pitch) > 0.05:
+            self._logged_pitch = pitch
+            logger.info(
+                f"{self.side} arm compensating {pitch:+.3f} rad for torso pitch "
+                f"(motion-manager torso {[round(float(v), 3) for v in torso_pos]})"
+            )
+        return compensate_shoulder_pitch(positions, pitch, self.side)
 
     def limit_joint_step(self, target_positions: List[float]) -> np.ndarray:
         """Limit joint position changes for safety.

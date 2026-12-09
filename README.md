@@ -15,7 +15,7 @@ pip install -e .
 
 - 🕹️ **JoyCon Controller Support** - Use Nintendo JoyCon for robot control
 - 💪 **Exoskeleton Arm Control** - Intuitive arm teleoperation via Dynamixel exoskeleton
-- 🥽 **VR Teleoperation** - Relative delta commands to conrol humanoid arm and torso.
+- 🥽 **VR Teleoperation** - Relative delta commands to control humanoid arm and torso.
 - 🛡️ **Safety System** - Built-in emergency stop and joint limits enforcement
 - 📹 **Data Collection** - Record teleoperation data for policy learning
 - 🔄 **Trajectory Replay** - Replay recorded robot trajectories
@@ -24,30 +24,53 @@ pip install -e .
 
 ## 🚀 Quick Start
 
-```shell
-omni-arm       # Exoskeleton arm reader
-omni-joycon    # JoyCon controller reader
-omni-cmd       # Command processor with safety
-omni-robot     # Robot controller
-omni-recorder  # MDP recorder for policy learning
-omni-telemetry # Telemetry viewer
-omni-paddle    # VR reader
+<p align="center"><img src="guides/images/two-ways.svg" alt="Two ways to run OmniTeleop" width="820"></p>
 
-app/launch.sh  # One command that replaces all
+```shell
+./src/omniteleop/app/launch.sh   # then open http://localhost:5006
 ```
 
-## 📄 Licensing
+## 📚 Guides
 
-This project is **dual-licensed**:
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="guides/app.md"><img src="guides/images/app-overview.png" alt="The OmniTeleop app"></a>
+<h3><a href="guides/app.md">Run with the app →</a></h3>
+Launch, drive, record and replay from a web page. Start here.
+</td>
+<td width="50%" valign="top">
+<a href="guides/nodes.md"><img src="guides/images/nodes-exoskeleton.svg" alt="OmniTeleop nodes"></a>
+<h3><a href="guides/nodes.md">Run with individual nodes →</a></h3>
+One terminal per node, every flag, scriptable.
+</td>
+</tr>
+</table>
 
-### 🔓 Open Source License
-This software is available under the **GNU Affero General Public License v3.0 (AGPL-3.0)**.
-See the [LICENSE](./LICENSE) file for details.
+| Leader | What you hold | Button map |
+|---|---|---|
+| Exoskeleton | Exoskeleton arms + two Joy-Cons | [Joy-Con buttons](guides/images/joycon-buttons.svg) · [modes](guides/images/joycon-modes.svg) |
+| VR | Quest 3 controllers | [VR buttons](guides/images/vr-buttons.svg) |
+| VR, sim only | Quest 3 controllers, no robot needed | [VR buttons](guides/images/vr-buttons.svg) |
 
-### 💼 Commercial License
-For businesses that want to use this software in proprietary applications without the AGPL requirements, commercial licenses are available.
+```shell
+omni-robot          # follower: drives the robot
+omni-cmd            # follower: safety checks (exoskeleton)
+omni-arm            # leader: exoskeleton arms
+omni-joycon         # leader: Joy-Cons
+omni-paddle         # leader: VR controllers
+omni-mcap-recorder  # record episodes (MCAP); omni-recorder for MDP
+omni-telemetry      # live joint plots (Rerun)
+```
 
-**📧 Contact us for commercial licensing:** contact@dexmate.ai
+> **Exoskeleton on Linux:** if `omni-arm` can't open its USB port, run
+> `sudo chmod 666 /dev/ttyUSB0` (or add yourself to the `dialout` group).
+
+## 📄 License
+
+OmniTeleop is licensed under the **Apache License, Version 2.0**; see
+[LICENSE](./LICENSE) and keep [NOTICE](./NOTICE) with redistributions. For
+support, contact [contact@dexmate.ai](mailto:contact@dexmate.ai).
 
 ---
 

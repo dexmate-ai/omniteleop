@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 720" width="1120" height="720" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <style>
+      .t  { fill: #292929; font-size: 15px; }
+      .tb { fill: #292929; font-size: 15px; font-weight: 700; }
+      .ts { fill: #5C5C5C; font-size: 13px; }
+      .h  { fill: #292929; font-size: 22px; font-weight: 700; }
+      .lead { stroke: #858585; stroke-width: 1.5; fill: none; }
+      .dot  { fill: #858585; }
+      .body { fill: #F5F5F5; stroke: #292929; stroke-width: 2.5; }
+      .btn  { fill: #FFFFFF; stroke: #292929; stroke-width: 2; }
+      .key  { fill: #ACED20; stroke: #0A0A0A; stroke-width: 2; }
+      .glyph { fill: #292929; font-size: 13px; font-weight: 700; }
+    </style>
+  </defs>
+  <rect x="1" y="1" width="1118" height="718" rx="18" fill="#FFFFFF" stroke="#E6E6E6" stroke-width="2"/>
+  <text x="40" y="52" class="h">Joy-Con buttons (exoskeleton mode)</text>
+  <text x="40" y="78" class="ts">Hold one Joy-Con in each hand. Green buttons are the ones you need on day one.</text>
+
+  <!-- ── Left Joy-Con ── -->
+  <path d="M346 158 q0 -44 46 -46 l2 0 l0 46 z" fill="#CCCCCC" stroke="#292929" stroke-width="2"/>
+  <rect x="396" y="122" width="36" height="36" rx="6" fill="#E6E6E6" stroke="#292929" stroke-width="2"/>
+  <text x="358" y="140" class="glyph">ZL</text>
+  <text x="410" y="145" class="glyph">L</text>
+  <path class="body" d="M432 150 l0 380 l-38 0 q-56 0 -56 -60 l0 -260 q0 -60 56 -60 z"/>
+  <rect x="411" y="186" width="14" height="4" rx="2" fill="#292929"/>
+  <circle cx="392" cy="245" r="28" class="btn"/><circle cx="392" cy="245" r="17" fill="#E6E6E6" stroke="#292929" stroke-width="1.5"/>
+  <circle cx="392" cy="300" r="12" class="key"/><text x="386" y="305" class="glyph">▲</text>
+  <circle cx="392" cy="356" r="12" class="key"/><text x="386" y="361" class="glyph">▼</text>
+  <circle cx="364" cy="328" r="12" class="key"/><text x="358" y="333" class="glyph">◀</text>
+  <circle cx="420" cy="328" r="12" class="key"/><text x="414" y="333" class="glyph">▶</text>
+  <rect x="384" y="410" width="17" height="17" rx="3" class="key"/>
+
+  <!-- left labels -->
+  <g>
+    <text x="300" y="128" class="tb" text-anchor="end">ZL</text><text x="300" y="146" class="ts" text-anchor="end">torso mode on / off</text>
+    <path class="lead" d="M306 132 L350 134"/>
+    <text x="300" y="178" class="tb" text-anchor="end">L</text><text x="300" y="196" class="ts" text-anchor="end">fine-adjust mode on / off</text>
+    <path class="lead" d="M306 182 L330 182 L414 158"/>
+    <text x="300" y="232" class="tb" text-anchor="end">Stick</text><text x="300" y="250" class="ts" text-anchor="end">drives the active mode · click: see below</text>
+    <path class="lead" d="M306 240 L364 245"/>
+    <text x="300" y="312" class="tb" text-anchor="end">D-pad · hand poses</text>
+    <text x="300" y="330" class="ts" text-anchor="end">◀ open · ▶ close · ▲ pinch · ▼ three-finger pinch</text>
+    <text x="300" y="347" class="ts" text-anchor="end">(grippers: ◀ open, ▶ close)</text>
+    <path class="lead" d="M306 322 L350 328"/>
+    <text x="300" y="414" class="tb" text-anchor="end">Capture · hold ½ s</text><text x="300" y="432" class="ts" text-anchor="end">start recording an episode</text>
+    <path class="lead" d="M306 418 L382 418"/>
+
+  </g>
+
+  <!-- ── Right Joy-Con ── -->
+  <path d="M774 158 q0 -44 -46 -46 l-2 0 l0 46 z" fill="#CCCCCC" stroke="#292929" stroke-width="2"/>
+  <rect x="688" y="122" width="36" height="36" rx="6" fill="#E6E6E6" stroke="#292929" stroke-width="2"/>
+  <text x="738" y="140" class="glyph">ZR</text>
+  <text x="701" y="145" class="glyph">R</text>
+  <path class="body" d="M688 150 l0 380 l38 0 q56 0 56 -60 l0 -260 q0 -60 -56 -60 z"/>
+  <path d="M702 188 h14 M709 181 v14" stroke="#292929" stroke-width="3"/>
+  <circle cx="728" cy="218" r="13" class="key"/><text x="723" y="223" class="glyph">X</text>
+  <circle cx="728" cy="274" r="13" class="key"/><text x="723" y="279" class="glyph">B</text>
+  <circle cx="700" cy="246" r="13" class="key"/><text x="695" y="251" class="glyph">Y</text>
+  <circle cx="756" cy="246" r="13" class="key"/><text x="751" y="251" class="glyph">A</text>
+  <circle cx="728" cy="345" r="28" class="btn"/><circle cx="728" cy="345" r="17" fill="#E6E6E6" stroke="#292929" stroke-width="1.5"/>
+  <circle cx="728" cy="420" r="11" class="key"/>
+
+  <!-- right labels -->
+  <g>
+    <text x="820" y="128" class="tb">ZR</text><text x="820" y="146" class="ts">torso mode on / off</text>
+    <path class="lead" d="M814 132 L770 134"/>
+    <text x="820" y="178" class="tb">R</text><text x="820" y="196" class="ts">fine-adjust mode on / off</text>
+    <path class="lead" d="M814 182 L790 182 L706 158"/>
+    <text x="820" y="236" class="tb">A B X Y · hand poses</text>
+    <text x="820" y="254" class="ts">Y open · A close · X pinch · B three-finger pinch</text>
+    <text x="820" y="271" class="ts">(grippers: Y open, A close)</text>
+    <path class="lead" d="M814 246 L770 246"/>
+    <text x="820" y="340" class="tb">Stick</text><text x="820" y="358" class="ts">drives the active mode · click: see below</text>
+    <path class="lead" d="M814 346 L756 345"/>
+    <text x="820" y="416" class="tb">Home · hold ½ s</text><text x="820" y="434" class="ts">stop and save the episode</text>
+    <path class="lead" d="M814 420 L740 420"/>
+    <text x="560" y="230" class="tb" text-anchor="middle">− or +</text>
+    <text x="560" y="248" class="ts" text-anchor="middle">base (chassis)</text>
+    <text x="560" y="264" class="ts" text-anchor="middle">mode on / off</text>
+    <path class="lead" d="M528 226 L430 190"/>
+    <path class="lead" d="M592 226 L716 190"/>
+  </g>
+
+  <!-- ── Both together ── -->
+  <rect x="40" y="560" width="1040" height="130" rx="14" fill="#E8ECDE"/>
+  <text x="64" y="594" class="tb">Both hands together</text>
+  <g>
+    <circle cx="76" cy="626" r="9" class="btn"/><circle cx="98" cy="626" r="9" class="btn"/>
+    <text x="118" y="631" class="t"><tspan font-weight="700">Click both sticks, hold 1 s</tspan> → software E-stop on / off</text>
+    <rect x="66" y="652" width="12" height="4" rx="2" fill="#292929"/><path d="M92 654 h12 M98 648 v12" stroke="#292929" stroke-width="3"/>
+    <text x="118" y="660" class="t"><tspan font-weight="700">− and + together</tspan> → head control on / off</text>
+    <rect x="600" y="618" width="15" height="15" rx="3" class="key"/><circle cx="636" cy="626" r="9" class="key"/>
+    <text x="656" y="631" class="t"><tspan font-weight="700">Capture + Home, hold 1 s</tspan> → emergency exit</text>
+    <text x="656" y="650" class="ts">E-stops the robot and shuts teleop down</text>
+  </g>
+</svg>

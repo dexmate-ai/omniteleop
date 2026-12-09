@@ -20,9 +20,8 @@ from dexdata.spec import Spec
 # YAML toggle name → tuple of Spec topics it gates.
 #
 # Topics not appearing as a value here are *unconditional*: they are kept
-# whenever the Spec declares them. /chassis/action/velocity is the current
-# example — a robot either has a chassis (spec declares the topic) or it
-# does not (vega_1u variants); there is no per-episode toggle.
+# whenever the Spec declares them. There are none at present — every topic
+# the specs declare is gated by some toggle.
 COMPONENT_TO_TOPICS: dict[str, tuple[str, ...]] = {
     "left_arm": (
         "/robot/state/left_arm/qpos",
@@ -50,6 +49,9 @@ COMPONENT_TO_TOPICS: dict[str, tuple[str, ...]] = {
         "/robot/state/right_hand/qpos",
         "/robot/action/right_hand/qpos",
     ),
+    # A robot either has a wheeled base (spec declares these) or it does not
+    # (vega_1u variants) — on those, prune_to_spec switches the toggle off.
+    "chassis": ("/chassis/action/velocity",),
     "left_wrist_wrench": (
         "/robot/state/left_hand/wrench/force",
         "/robot/state/left_hand/wrench/torque",
@@ -149,6 +151,11 @@ def resolve_topics(
       on a ``vega_1u`` (upper-body) spec. Callers that want a hardware
       mismatch reported-and-skipped rather than fatal run
       :func:`prune_to_spec` first — that is what the recorders do.
+    * **Toggle ON but only some of its topics in spec** raises
+      ``ValueError``. ``prune_to_spec`` leaves these on on purpose: a spec
+      that declares an arm's qpos but not its qvel is a stale dexdata, not
+      a robot without that arm, and recording on would silently drop the
+      missing topic from every episode.
     * **Toggle OFF** — its topics are excluded.
     * **Topics with no component** (no entry in ``TOPIC_TO_COMPONENT``) are
       always kept if the spec declares them.
@@ -170,6 +177,16 @@ def resolve_topics(
                 f"record_components[{component!r}] is True but spec "
                 f"{spec.spec_id!r} declares none of its topics "
                 f"(expected one of {sorted(gated)})"
+            )
+        missing = gated - spec_topics
+        if missing:
+            raise ValueError(
+                f"record_components[{component!r}] is True but spec "
+                f"{spec.spec_id!r}@{spec.spec_version} declares only "
+                f"{sorted(present)}, not {sorted(missing)}. The installed "
+                f"dexdata's spec is out of date; install a dexdata whose "
+                f"spec declares {sorted(missing)} rather than recording "
+                f"without them"
             )
         keep |= present
 

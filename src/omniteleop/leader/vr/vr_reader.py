@@ -33,7 +33,7 @@ class VRReader:
 
     def __init__(
         self,
-        topic: str = "vr/controllers",
+        topic: Optional[str] = None,
         control_hz: int = 40,
         visualize: bool = False,
         debug: bool = False,
@@ -51,7 +51,7 @@ class VRReader:
 
         logger.info("Initializing intervention controller...")
         self.controller = RealRobotInterventionController(
-            topic=topic,
+            topic=topic or self.config.get_topic("vr_controllers", "vr/controllers"),
             rate=control_hz,
             visualize=visualize,
             hand_open_poses=hand_open_poses,
@@ -66,11 +66,7 @@ class VRReader:
 
         self.control_hz = control_hz
 
-        vr_config = self.config.get("input_handlers", {}).get("vr", {})
-        self.sync_interval = vr_config.get("sync_interval", 2.0)
-
         logger.info("VR reader initialized")
-        logger.info(f"Sync interval: {self.sync_interval}s")
         logger.info("Press index trigger on VR controllers to start tracking")
 
     def _setup_communication(self) -> None:
@@ -116,6 +112,31 @@ class VRReader:
             home_pose,
             safety_flags={"emergency_stop": False, "exit_requested": False},
         )
+
+    def _sync_ik_seed(self, tracking: bool) -> None:
+        """Seed the IK from measured joint feedback, but only while idle.
+
+        Idle: every iteration, so the MotionManager is fresh when tracking
+        starts (the clutch-in reference pose is captured via FK from it).
+
+        Never while tracking. Feedback lags the published command by the
+        control latency, so mid-motion it reads behind the command by
+        roughly lag x joint speed. The IK target (reference pose plus VR
+        delta) is absolute, so a re-seed does not move the target; it only
+        drags the solver's start back to where the robot was, the
+        step-limited local IK takes several ticks to climb back, and the
+        published command jumps backwards -- the robot stops, reverses and
+        resumes. While tracking, the MotionManager holds exactly what was
+        last commanded, so there is no seed drift to correct.
+
+        Args:
+            tracking: Whether any side is currently tracking.
+        """
+        if tracking:
+            return
+        current_left_arm, current_right_arm = self._get_current_arm_positions()
+        if current_left_arm is not None and current_right_arm is not None:
+            self.controller.set_joint_state(current_left_arm, current_right_arm)
 
     def _get_current_arm_positions(self) -> tuple[np.ndarray | None, np.ndarray | None]:
         with self._robot_joints_lock:
@@ -173,7 +194,6 @@ class VRReader:
         input("Press Enter to start VR reader...")
 
         rate_limiter = RateLimiter(self.control_hz)
-        last_sync_time = time.monotonic()
 
         try:
             while True:
@@ -181,18 +201,7 @@ class VRReader:
                     self.controller._get_intervention_qpos()
                 )
 
-                now = time.monotonic()
-                if not tracking:
-                    # Sync every iteration so MotionManager is fresh when tracking starts.
-                    current_left_arm, current_right_arm = self._get_current_arm_positions()
-                    if current_left_arm is not None and current_right_arm is not None:
-                        self.controller.set_joint_state(current_left_arm, current_right_arm)
-                    last_sync_time = now
-                elif now - last_sync_time >= self.sync_interval:
-                    current_left_arm, current_right_arm = self._get_current_arm_positions()
-                    if current_left_arm is not None and current_right_arm is not None:
-                        self.controller.set_joint_state(current_left_arm, current_right_arm)
-                    last_sync_time = now
+                self._sync_ik_seed(tracking)
 
                 if not tracking:
                     # No active intervention — publish nothing.
@@ -227,7 +236,7 @@ class VRReader:
 
 
 def main(
-    topic: str = "vr/controllers",
+    topic: Optional[str] = None,
     control_hz: int = 40,
     visualize: bool = False,
     debug: bool = False,
@@ -236,7 +245,8 @@ def main(
     """VR reader: publishes robot commands only while the operator is actively tracking.
 
     Args:
-        topic: Zenoh topic for VR controller data.
+        topic: Zenoh topic for VR controller data. Defaults to the
+            config's topics.vr_controllers.
         control_hz: Control loop frequency in Hz.
         visualize: Whether to enable visualization.
         debug: Enable debug logging.

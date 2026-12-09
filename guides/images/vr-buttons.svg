@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 760" width="1120" height="760" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <style>
+      .h  { fill: #292929; font-size: 22px; font-weight: 700; }
+      .t  { fill: #292929; font-size: 15px; }
+      .tb { fill: #292929; font-size: 15px; font-weight: 700; }
+      .ts { fill: #5C5C5C; font-size: 13px; }
+      .glyph { fill: #0A0A0A; font-size: 13px; font-weight: 700; }
+      .lead { stroke: #858585; stroke-width: 1.5; fill: none; }
+      .body { fill: #F5F5F5; stroke: #292929; stroke-width: 2.5; }
+      .btn  { fill: #FFFFFF; stroke: #292929; stroke-width: 2; }
+      .key  { fill: #ACED20; stroke: #0A0A0A; stroke-width: 2; }
+      .off  { fill: #E6E6E6; stroke: #858585; stroke-width: 2; stroke-dasharray: 4 3; }
+      .step { fill: #FFFFFF; stroke: #CCCCCC; stroke-width: 1.5; }
+    </style>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#5C5C5C"/></marker>
+  </defs>
+  <rect x="1" y="1" width="1118" height="758" rx="18" fill="#FFFFFF" stroke="#E6E6E6" stroke-width="2"/>
+  <text x="40" y="52" class="h">VR controller buttons (Quest 3, omni-paddle)</text>
+  <text x="40" y="78" class="ts">Each controller drives the robot arm on the same side. Green buttons do something; the grip does nothing.</text>
+
+  <!-- ── Left controller ── -->
+  <path d="M298 146 q32 -22 64 0 l-6 22 l-52 0 z" class="key"/>
+  <path class="body" d="M300 292 l-6 170 q2 34 36 36 q34 -2 36 -36 l-6 -170 z"/>
+  <rect x="364" y="320" width="18" height="96" rx="9" class="off"/>
+  <ellipse cx="330" cy="232" rx="92" ry="70" class="body"/>
+  <circle cx="304" cy="214" r="23" class="btn"/><circle cx="304" cy="214" r="13" class="key"/>
+  <circle cx="368" cy="206" r="14" class="key"/><text x="363" y="211" class="glyph">Y</text>
+  <circle cx="358" cy="246" r="14" class="key"/><text x="353" y="251" class="glyph">X</text>
+  <circle cx="300" cy="264" r="6" class="btn"/>
+
+  <g>
+    <text x="210" y="122" class="tb" text-anchor="end">Index trigger · hold</text>
+    <text x="210" y="140" class="ts" text-anchor="end">the left arm follows your hand</text>
+    <path class="lead" d="M216 128 L300 152"/>
+    <text x="210" y="198" class="tb" text-anchor="end">Y · hold</text>
+    <text x="210" y="216" class="ts" text-anchor="end">close the left hand / gripper</text>
+    <path class="lead" d="M216 204 L246 172 L356 196"/>
+    <text x="210" y="256" class="tb" text-anchor="end">X · hold</text>
+    <text x="210" y="274" class="ts" text-anchor="end">open the left hand / gripper</text>
+    <path class="lead" d="M216 262 L344 250"/>
+    <text x="210" y="320" class="tb" text-anchor="end">Thumbstick click</text>
+    <text x="210" y="338" class="ts" text-anchor="end">both together: E-stop (below)</text>
+    <path class="lead" d="M216 326 L250 326 L294 228"/>
+    <text x="210" y="384" class="t" text-anchor="end" fill="#858585">Grip</text>
+    <text x="210" y="402" class="ts" text-anchor="end">not used</text>
+    <path class="lead" d="M216 390 L364 370" stroke-dasharray="4 3"/>
+  </g>
+
+  <!-- ── Right controller ── -->
+  <path d="M758 146 q32 -22 64 0 l-6 22 l-52 0 z" class="key"/>
+  <path class="body" d="M760 292 l-6 170 q2 34 36 36 q34 -2 36 -36 l-6 -170 z"/>
+  <rect x="738" y="320" width="18" height="96" rx="9" class="off"/>
+  <ellipse cx="790" cy="232" rx="92" ry="70" class="body"/>
+  <circle cx="816" cy="214" r="23" class="btn"/><circle cx="816" cy="214" r="13" class="key"/>
+  <circle cx="752" cy="206" r="14" class="key"/><text x="747" y="211" class="glyph">B</text>
+  <circle cx="762" cy="246" r="14" class="key"/><text x="757" y="251" class="glyph">A</text>
+  <circle cx="820" cy="264" r="6" class="btn"/>
+
+  <g>
+    <text x="910" y="122" class="tb">Index trigger · hold</text>
+    <text x="910" y="140" class="ts">the right arm follows your hand</text>
+    <path class="lead" d="M904 128 L820 152"/>
+    <text x="910" y="198" class="tb">B · hold</text>
+    <text x="910" y="216" class="ts">close the right hand / gripper</text>
+    <path class="lead" d="M904 204 L874 172 L764 196"/>
+    <text x="910" y="256" class="tb">A · hold</text>
+    <text x="910" y="274" class="ts">open the right hand / gripper</text>
+    <path class="lead" d="M904 262 L776 250"/>
+    <text x="910" y="320" class="tb">Thumbstick click</text>
+    <text x="910" y="338" class="ts">both together: E-stop (below)</text>
+    <path class="lead" d="M904 326 L870 326 L826 228"/>
+    <text x="910" y="384" class="t" fill="#858585">Grip</text>
+    <text x="910" y="402" class="ts">not used</text>
+    <path class="lead" d="M904 390 L756 370" stroke-dasharray="4 3"/>
+  </g>
+
+  <!-- ── E-stop ── -->
+  <rect x="420" y="430" width="280" height="76" rx="12" fill="#FBE6E4"/>
+  <circle cx="452" cy="456" r="10" class="btn"/><circle cx="478" cy="456" r="10" class="btn"/>
+  <text x="500" y="461" class="tb" fill="#D63223">Click both sticks, hold 1 s</text>
+  <text x="440" y="490" class="ts">software E-stop on / off (robot holds still)</text>
+
+  <!-- ── Clutch strip ── -->
+  <rect x="40" y="536" width="1040" height="196" rx="14" fill="#E8ECDE"/>
+  <text x="64" y="570" class="tb">The trigger is a clutch</text>
+  <text x="64" y="590" class="ts">You move the robot in strokes, like lifting a mouse off the desk. Motion is scaled down: 0.8× distance, 0.6× rotation.</text>
+
+  <rect x="64" y="608" width="300" height="104" rx="12" class="step"/>
+  <path d="M90 640 q16 -12 32 0 l-3 10 l-26 0 z" class="key"/>
+  <text x="140" y="642" class="tb">1 · Squeeze</text>
+  <text x="140" y="662" class="ts">past half-way. The arm locks</text>
+  <text x="140" y="679" class="ts">on to your hand where it is now;</text>
+  <text x="140" y="696" class="ts">nothing jumps.</text>
+
+  <path d="M372 660 L402 660" stroke="#5C5C5C" stroke-width="2" marker-end="url(#arr)"/>
+  <rect x="410" y="608" width="300" height="104" rx="12" class="step"/>
+  <path d="M440 668 c14 -26 34 -26 48 -6" stroke="#0A0A0A" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+  <text x="500" y="642" class="tb">2 · Move</text>
+  <text x="500" y="662" class="ts">The arm copies how your hand</text>
+  <text x="500" y="679" class="ts">moves and turns from that</text>
+  <text x="500" y="696" class="ts">point. Hold A / B for the hand.</text>
+
+  <path d="M718 660 L748 660" stroke="#5C5C5C" stroke-width="2" marker-end="url(#arr)"/>
+  <rect x="756" y="608" width="300" height="104" rx="12" class="step"/>
+  <path d="M782 640 q16 -12 32 0 l-3 10 l-26 0 z" class="off"/>
+  <text x="832" y="642" class="tb">3 · Release</text>
+  <text x="832" y="662" class="ts">The arm stops and holds. Move</text>
+  <text x="832" y="679" class="ts">your hand back to a comfortable</text>
+  <text x="832" y="696" class="ts">spot and squeeze again.</text>
+</svg>

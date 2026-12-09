@@ -231,6 +231,23 @@ class ExoJoyconHandler(BaseInputHandler):
             self._motion_control_started = True
             logger.info("Motion control started - estop released")
 
+        # The record hold just began: let the recorder warm its streams while
+        # the hold runs, so the hand-shake is paid before the episode starts.
+        warmup_hint = self.joycon_controller.take_warmup_hint()
+        if warmup_hint and self.recorder_pub:
+            warmup_msg = {
+                "command": "arm",
+                "metadata": {
+                    "source": "joycon",
+                    "timestamp": time.time_ns(),
+                },
+            }
+            try:
+                self.recorder_pub.publish(warmup_msg)
+                logger.debug("Published recording command: arm to recorder/control")
+            except Exception as e:
+                logger.error(f"Failed to publish recording warm-up hint: {e}")
+
         # Check for recording commands and publish them
         recording_command = self.joycon_controller.get_recording_command()
         if recording_command and self.recorder_pub:

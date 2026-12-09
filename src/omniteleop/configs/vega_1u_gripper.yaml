@@ -1,12 +1,9 @@
 # Dexexoskeleton Configuration for vega_1u_gripper
 # Upper body only robot with gripper end effectors (no base, torso, or head)
 
-# Teleoperation mode selection
-teleop_mode: 'exo_joycon'
-
-# Input handler configurations for different teleop modes
+# Input handlers: exo_joycon feeds the follower; vr feeds the omni-paddle leader
 input_handlers:
-  # Exoskeleton + JoyCon configuration (used when teleop_mode: "exo_joycon")
+  # Exoskeleton + JoyCon configuration (the follower's input)
   exo_joycon:
     # Leader arms (exoskeleton) configuration
     leader_arms:
@@ -36,7 +33,7 @@ input_handlers:
       stick_debounce: 0.03
       estop_hold_duration: 1.5
       exit_hold_duration: 1.0
-      recording_hold_duration: 1.0
+      recording_hold_duration: 0.5
       head_toggle_duration: 1.0
       combo_grace_period: 0.1
 
@@ -51,27 +48,20 @@ input_handlers:
         poses:
           open: [0.78]
           close: [0.0]
-  # VR device configuration (used when teleop_mode: "vr")
+  # VR controllers, read by the omni-paddle leader (VR does not go through
+  # the follower's command processor).
   vr:
-    socket:
-      server_url: "http://localhost:8080"
-    device_type: "quest3"
-    tracking_space: "standing"
-    position_scale: 1.0
-    position_offset: [0.0, 0.0, 0.0]
-    use_relative_control: true
-    sync_interval: 2.0
+    position_scale: 0.8    # Controller translation -> robot hand translation
+    rotation_scale: 0.6    # Controller rotation angle -> robot hand rotation angle
+    clutch_threshold: 0.5  # Index-trigger press (0-1) that engages an arm
+    gripper_rate: 0.8      # Hand speed (rad/s) while A (open) or B (close) is held
 
-    # Base control settings (hold left grip trigger)
-    base:
-      linear_velocity: 0.5
-      angular_velocity: 1.0
+    # Software e-stop: hold both thumbstick clicks
+    button_timings:
+      estop_hold_duration: 1.0  # Seconds to hold before the e-stop toggles
+      combo_grace_period: 0.1   # Seconds one click may drop out mid-hold
 
-    # Torso control settings (hold right grip trigger)
-    torso:
-      sensitivity: 0.01
-
-    # Hand configuration (gripper) - only open/close poses for VR trigger interpolation
+    # Hand open/close poses for A/B (falls back to exo_joycon.hands)
     hands:
       left:
         poses:
@@ -81,14 +71,6 @@ input_handlers:
         poses:
           open: [0.78]
           close: [0.0]
-
-    # Button timing configuration
-    button_timings:
-      default_debounce: 0.05
-      estop_hold_duration: 1.0
-      exit_hold_duration: 2.0
-      combo_grace_period: 0.1
-
 
 topics:
   exo_joints: "exo/joints"
@@ -102,8 +84,8 @@ topics:
 
 # Control rates (Hz)
 rates:
-  input_rate: 20
-  command_rate: 20
+  input_rate: 60
+  command_rate: 60
   control_rate: 100
   feedback_rate: 100
 
@@ -152,7 +134,7 @@ recorder:
   enabled: true
   save_dir: "recordings"
   episode_prefix: "episode"
-  record_rate: 20.0
+  record_rate: 30.0
   save_images: true
   image_resolution: [960, 600]
   compress_images: true
@@ -180,13 +162,19 @@ recorder:
     head_left_rgb: true
     head_right_rgb: true
     head_left_depth: true
-    left_wrist_rgb: true
-    right_wrist_rgb: true
+    left_wrist_rgb: false
+    right_wrist_rgb: false
 
 # Initial positions (upper body only)
+# Arms sit in the torso-compensated L shape: dexcontrol's "L_shape" preset
+# (dexbot_utils vega_1 arm config, [0.064, 0.3, 0, -1.556, 1.271, 0, 0]) with
+# j1 offset by the torso pitch the way init_arm_safe does (+pi/2 on the left,
+# -pi/2 on the right, pi/2 being the default for upper-body variants), and j5
+# left at zero so the wrist is not rotated over. The bare "L_shape" name would
+# skip both adjustments, so the values are written out.
 init_pos:
-  left_arm: [0, 0, 0, 0, 0, 0, 0]
-  right_arm: [0, 0, 0, 0, 0, 0, 0]
+  left_arm: [1.6348, 0.3, 0.0, -1.556, 0.0, 0.0, 0.0]
+  right_arm: [-1.6348, -0.3, 0.0, -1.556, 0.0, 0.0, 0.0]
   head: [0.5, 0.0, 0.0]
   left_hand: [0.78]
   right_hand: [0.78]

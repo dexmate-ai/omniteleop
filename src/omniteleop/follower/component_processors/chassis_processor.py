@@ -16,7 +16,7 @@ class ChassisProcessor(BaseComponentProcessor):
     Only active for robots with mobile base support.
     """
 
-    def __init__(self, side, config, motion_manager, robot_info, teleop_mode):
+    def __init__(self, side, config, motion_manager, robot_info):
         """Initialize chassis processor.
 
         Args:
@@ -24,9 +24,8 @@ class ChassisProcessor(BaseComponentProcessor):
             config: Full configuration dictionary
             motion_manager: Shared motion manager instance
             robot_info: Robot information
-            teleop_mode: Teleoperation mode identifier
         """
-        super().__init__(None, config, motion_manager, robot_info, teleop_mode)
+        super().__init__(None, config, motion_manager, robot_info)
 
     @property
     def component_type(self) -> str:

@@ -18,6 +18,7 @@ from typing import Dict, Optional, Tuple
 import numpy as np
 import tyro
 from loguru import logger
+from scipy.spatial.transform import Rotation
 
 from dexcomm import RateLimiter
 from dexstream.retargeting.transforms import apply_ee_correction
@@ -53,6 +54,9 @@ class InterventionTracker:
         rate: Optional[int] = None,
         visualize: bool = True,
         input_mode: str = "paddle",
+        position_scale: float = 1.0,
+        rotation_scale: float = 1.0,
+        clutch_threshold: float = TRIGGER_THRESHOLD,
     ):
         """Initialize the intervention tracker.
 
@@ -61,11 +65,31 @@ class InterventionTracker:
             rate: Update rate in Hz
             visualize: Whether to visualize with rerun
             input_mode: Input mode - "paddle" for VR controllers, "hand" for hand tracking
+            position_scale: Factor applied to the translation since tracking
+                started. Below 1 the robot moves less than the hand.
+            rotation_scale: Factor applied to the rotation angle since
+                tracking started, about the same axis. Below 1 the robot
+                turns less than the hand.
+            clutch_threshold: How far (0 to 1) the index trigger must be
+                pressed before that arm starts tracking the controller.
         """
         if input_mode not in ("paddle", "hand"):
             raise ValueError(
                 f"Invalid input_mode: {input_mode}. Must be 'paddle' or 'hand'."
             )
+        for name, value in (
+            ("position_scale", position_scale),
+            ("rotation_scale", rotation_scale),
+        ):
+            if not value > 0:
+                raise ValueError(f"{name} must be positive, got {value}")
+        self.position_scale = float(position_scale)
+        self.rotation_scale = float(rotation_scale)
+        if not 0.0 < clutch_threshold < 1.0:
+            raise ValueError(
+                f"clutch_threshold must be between 0 and 1, got {clutch_threshold}"
+            )
+        self.clutch_threshold = float(clutch_threshold)
 
         self.rate = rate or self.DEFAULT_RATE
         self.visualize = visualize
@@ -97,7 +121,11 @@ class InterventionTracker:
             is_tracking=False,
         )
 
-        logger.info(f"Intervention tracker initialized in '{input_mode}' mode")
+        logger.info(
+            f"Intervention tracker initialized in '{input_mode}' mode "
+            f"(position_scale={self.position_scale}, "
+            f"rotation_scale={self.rotation_scale})"
+        )
 
         # Rerun visualization
         self._rr = None
@@ -155,7 +183,7 @@ class InterventionTracker:
         Buttons A/B passed through for gripper control.
         """
         wrist_robot = apply_ee_correction(controller.wrist, side)
-        triggered = controller.index_trigger > self.TRIGGER_THRESHOLD
+        triggered = controller.index_trigger > self.clutch_threshold
         self._intervening[side] = triggered
 
         if triggered:
@@ -253,12 +281,21 @@ class InterventionTracker:
         `delta_R` is the 3x3 relative rotation matrix carried through SO(3);
         it is not decomposed into Euler angles (gimbal-lock free).
 
+        Both are scaled here: the translation by ``position_scale`` and the
+        rotation angle by ``rotation_scale``, keeping its axis. The rotation
+        is scaled through its rotation vector, which is the same as moving
+        that fraction of the way along the shortest path from no rotation.
+
         Returns None if the pose is not tracking.
         """
         if not pose.is_tracking:
             return None
-        delta_xyz = pose.position.copy()
-        delta_R = pose.orientation.copy()
+        delta_xyz = pose.position * self.position_scale
+        if self.rotation_scale == 1.0:
+            delta_R = pose.orientation.copy()
+        else:
+            rotvec = Rotation.from_matrix(pose.orientation).as_rotvec()
+            delta_R = Rotation.from_rotvec(rotvec * self.rotation_scale).as_matrix()
         return (delta_xyz, delta_R, pose.button_a, pose.button_b)
 
     def _get_intervention_actions(

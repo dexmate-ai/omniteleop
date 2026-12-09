@@ -593,7 +593,15 @@ def main(
         logger.error(f"Error running telemetry viewer: {e}")
 
 
-if __name__ == "__main__":
+def cli():
+    """Console-script entry point (``omni-*``): parse the command line into
+    :func:`main`. Calling ``main`` directly would ignore every flag."""
     import tyro
 
-    tyro.cli(main)
+    return tyro.cli(main)
+
+
+if __name__ == "__main__":
+    import sys
+
+    sys.exit(cli())

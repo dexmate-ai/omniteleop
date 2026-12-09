@@ -1,13 +1,9 @@
 # Dexexoskeleton Configuration
 # Simple, user-friendly configuration for the teleoperation system
 
-# Teleoperation mode selection
-# Options: "exo_joycon" (exoskeleton + JoyCon), "vr" (VR controllers), "keyboard" (testing)
-teleop_mode: 'exo_joycon'
-
-# Input handler configurations for different teleop modes
+# Input handlers: exo_joycon feeds the follower; vr feeds the omni-paddle leader
 input_handlers:
-  # Exoskeleton + JoyCon configuration (used when teleop_mode: "exo_joycon")
+  # Exoskeleton + JoyCon configuration (the follower's input)
   exo_joycon:
     # Leader arms (exoskeleton) configuration
     leader_arms:
@@ -41,7 +37,7 @@ input_handlers:
       stick_debounce: 0.03    # Debounce time for stick buttons (seconds)
       estop_hold_duration: 1.5  # Time to hold both sticks for emergency stop toggle (seconds)
       exit_hold_duration: 1.0   # Time to hold all 4 buttons for exit (seconds)
-      recording_hold_duration: 1.0  # Time to hold L + R buttons for recording toggle (seconds)
+      recording_hold_duration: 0.5  # Time to hold capture to start, or home to stop, a recording (seconds)
       head_toggle_duration: 1.0  # Time to hold + and - buttons for head control toggle (seconds)
       combo_grace_period: 0.1   # Grace period for brief button release in combos (seconds)
 
@@ -72,27 +68,20 @@ input_handlers:
           open: [0.78]
           close: [0.0]
 
-  # VR device configuration (used when teleop_mode: "vr")
+  # VR controllers, read by the omni-paddle leader (VR does not go through
+  # the follower's command processor).
   vr:
-    socket:
-      server_url: "http://localhost:8080"
-    device_type: "quest3"
-    tracking_space: "standing"
-    position_scale: 1.0
-    position_offset: [0.0, 0.0, 0.0]
-    use_relative_control: true
-    sync_interval: 2.0
+    position_scale: 0.8    # Controller translation -> robot hand translation
+    rotation_scale: 0.6    # Controller rotation angle -> robot hand rotation angle
+    clutch_threshold: 0.5  # Index-trigger press (0-1) that engages an arm
+    gripper_rate: 0.8      # Hand speed (rad/s) while A (open) or B (close) is held
 
-    # Base control settings (hold left grip trigger)
-    base:
-      linear_velocity: 0.5
-      angular_velocity: 1.0
+    # Software e-stop: hold both thumbstick clicks
+    button_timings:
+      estop_hold_duration: 1.0  # Seconds to hold before the e-stop toggles
+      combo_grace_period: 0.1   # Seconds one click may drop out mid-hold
 
-    # Torso control settings (hold right grip trigger)
-    torso:
-      sensitivity: 0.01
-
-    # Hand configuration (gripper) - only open/close poses for VR trigger interpolation
+    # Hand open/close poses for A/B (falls back to exo_joycon.hands)
     hands:
       left:
         poses:
@@ -102,13 +91,6 @@ input_handlers:
         poses:
           open: [0.78]
           close: [0.0]
-
-    # Button timing configuration
-    button_timings:
-      default_debounce: 0.05
-      estop_hold_duration: 1.0
-      exit_hold_duration: 2.0
-      combo_grace_period: 0.1
 
 topics:
   # Input topics (from exoskeleton/JoyCon)
@@ -127,8 +109,8 @@ topics:
 
 # Control rates (Hz)
 rates:
-  input_rate: 20       # Rate for reading exoskeleton/JoyCon
-  command_rate: 20     # Rate for command & safety processing
+  input_rate: 60       # Rate for reading exoskeleton/JoyCon
+  command_rate: 60     # Rate for command & safety processing
   control_rate: 100    # Rate for robot control loop
   feedback_rate: 100    # Rate for publishing robot joint feedback
 
@@ -185,7 +167,7 @@ recorder:
   enabled: true  # Set to true to enable recording
   save_dir: "recordings"  # Directory to save recorded episodes
   episode_prefix: "episode"  # Prefix for episode directories
-  record_rate: 20.0  # Recording frequency in Hz
+  record_rate: 30.0  # Recording frequency in Hz
   save_images: true  # Whether to save camera images
   image_resolution: [960, 600]  # Image resolution [width, height]
   compress_images: true  # Compress images as JPEG to save space
@@ -208,6 +190,7 @@ recorder:
     head: true
     left_hand: true
     right_hand: true
+    chassis: true
 
     # Force-torque sensors
     left_wrist_wrench: true

@@ -6,6 +6,7 @@ import numpy as np
 from loguru import logger
 from dexmotion.utils import robot_utils
 
+from omniteleop.common.config import exo_handler_config
 from omniteleop.follower.component_processors.base_processor import (
     BaseComponentProcessor,
 )
@@ -22,7 +23,7 @@ class HeadProcessor(BaseComponentProcessor):
     Head positions are always clipped to joint limits for safety.
     """
 
-    def __init__(self, side, config, motion_manager, robot_info, teleop_mode):
+    def __init__(self, side, config, motion_manager, robot_info):
         """Initialize head processor.
 
         Args:
@@ -30,12 +31,11 @@ class HeadProcessor(BaseComponentProcessor):
             config: Full configuration dictionary
             motion_manager: Shared motion manager instance
             robot_info: Robot information
-            teleop_mode: Teleoperation mode identifier
         """
-        super().__init__(None, config, motion_manager, robot_info, teleop_mode)
+        super().__init__(None, config, motion_manager, robot_info)
 
         # Get head configuration from input handler config
-        handler_config = self.config.get("input_handlers", {}).get(teleop_mode, {})
+        handler_config = exo_handler_config(self.config)
         head_config = handler_config.get("head", {})
 
         self.head_mode = head_config.get("mode", "manual")  # 'manual' or 'fixed'

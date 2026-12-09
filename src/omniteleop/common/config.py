@@ -11,6 +11,21 @@ import yaml
 from loguru import logger
 from omniteleop import LIB_PATH
 
+# The follower (command processor, robot controller) is driven by the
+# exoskeleton + Joy-Con stack only; VR runs in its own leader (omni-paddle)
+# and publishes robot commands directly. Its settings live under
+# input_handlers.exo_joycon.
+EXO_HANDLER = "exo_joycon"
+
+
+def exo_handler_config(config: Any) -> Dict[str, Any]:
+    """The follower's input settings: ``input_handlers.exo_joycon``.
+
+    Args:
+        config: Full configuration (anything with a ``get``).
+    """
+    return (config.get("input_handlers", {}) or {}).get(EXO_HANDLER, {}) or {}
+
 
 class RobotConfig(dict):
     """Robot configuration loaded from YAML file.
@@ -59,6 +74,12 @@ class RobotConfig(dict):
 
         super().__init__(data)
         logger.info(f"Configuration loaded from {self.config_path}")
+        if "teleop_mode" in self:
+            logger.warning(
+                "teleop_mode is no longer used and can be removed from "
+                f"{self.config_path.name}: the follower always runs the "
+                "exoskeleton + Joy-Con stack, and VR runs in omni-paddle."
+            )
 
     def get_topic(self, topic_name: str, default: str = None) -> str:
         """Get topic name from config.
@@ -121,11 +142,9 @@ class RobotConfig(dict):
             Leader arms configuration
         """
         # Check new unified structure first
-        teleop_mode = self.get("teleop_mode", "exo_joycon")
-        if teleop_mode == "exo_joycon":
-            handler_config = self.get("input_handlers", {}).get("exo_joycon", {})
-            if "leader_arms" in handler_config:
-                return handler_config["leader_arms"]
+        handler_config = exo_handler_config(self)
+        if "leader_arms" in handler_config:
+            return handler_config["leader_arms"]
 
         # Fall back to old structure for backward compatibility
         return self.get("leader_arms", {})
@@ -137,26 +156,12 @@ class RobotConfig(dict):
             JoyCon configuration
         """
         # Check new unified structure first
-        teleop_mode = self.get("teleop_mode", "exo_joycon")
-        if teleop_mode == "exo_joycon":
-            handler_config = self.get("input_handlers", {}).get("exo_joycon", {})
-            if "joycon" in handler_config:
-                return handler_config["joycon"]
+        handler_config = exo_handler_config(self)
+        if "joycon" in handler_config:
+            return handler_config["joycon"]
 
         # Fall back to old structure for backward compatibility
         return self.get("joycon", {})
-
-    def get_vr_server_url(self, server_url: Optional[str] = None) -> str:
-        """Get VR server URL from config.
-
-        Args:
-            server_url: Optional server URL to use if not found in config
-
-        Returns:
-            VR server URL
-        """
-        handler_config = self.get("input_handlers", {}).get("vr", {})
-        return handler_config.get("socket", {}).get("server_url", server_url)
 
 
 # Global configuration instance (singleton pattern)

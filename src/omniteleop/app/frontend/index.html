@@ -6,99 +6,100 @@
 <title>OmniTeleop</title>
 <style>
   /* ═══════════════════════════════════════════════════════════════════════
-     Design tokens — transcribed from design-tokens-combined.json
-     ("Claude Design": Color Primitives, Color Tokens, Spacing, Radius,
-     Typography). Values here mirror the token source; change the source and
-     re-transcribe rather than hand-tuning a value in a rule below.
+     Design tokens. Spacing, radius and typography are transcribed from
+     design-tokens-combined.json ("Claude Design"). Colors follow the 2026
+     Dexmate rebrand ("Design System Rebranding: Engineering Guidelines"),
+     with values taken from dexui's tokens-rebrand.css. Rules below reference
+     the semantic tokens, so a color change belongs here, not in a rule.
      ═══════════════════════════════════════════════════════════════════════ */
   :root {
-    /* ── Color Primitives ── */
-    --color-white: #FFFFFF;
-    --color-black: #292A28;
-    --color-light-sage: #E8ECDE;
+    /* ── Color Primitives (2026 rebrand) ── */
+    --color-white: #FFFFFF;           /* White (Background) */
+    --color-black: #0A0A0A;           /* Black (Component black / black surface) */
+    --color-sage-green-1: #E8ECDE;    /* Sage Green 1 (Pressed, selected) */
 
-    --color-gray-50:  #F5F5F4;  --color-gray-100: #E6E7E5;
-    --color-gray-200: #CCCDCB;  --color-gray-300: #B4B5B1;
-    --color-gray-400: #9FA09C;  --color-gray-500: #868782;
-    --color-gray-600: #71726E;  --color-gray-700: #5D5E5A;
-    --color-gray-800: #484946;  --color-gray-900: #292A28;
+    /* Neutral ramp. Named steps are the rebrand's Greys; the steps marked
+       "between" are not in the rebrand palette and only fill the ramp the
+       dark theme needs, as neutral greys between their neighbours. */
+    --color-gray-50:  #F5F5F5;  /* Grey 1 */
+    --color-gray-100: #E6E6E6;  /* Grey 2 */
+    --color-gray-200: #CCCCCC;  /* Grey 3 */
+    --color-gray-300: #B4B4B4;  /* between Grey 3 and Grey 6 */
+    --color-gray-400: #9F9F9F;  /* between Grey 3 and Grey 6 */
+    --color-gray-500: #858585;  /* Grey 6 */
+    --color-gray-600: #717171;  /* between Grey 6 and Grey 8 */
+    --color-gray-700: #5C5C5C;  /* Grey 8 */
+    --color-gray-800: #474747;  /* between Grey 8 and Grey 10 */
+    --color-gray-900: #292929;  /* Gray 10 */
 
-    --color-green-50:  #E8ECDE; --color-green-100: #D1DCC9;
-    --color-green-200: #C0D0B6; --color-green-300: #A4BE99;
-    --color-green-400: #94B387; --color-green-500: #7BA16C;
-    --color-green-600: #678B59; --color-green-700: #57754B;
-    --color-green-800: #4A633F; --color-green-900: #3F5536;
+    --color-green-3: #C7F466;   /* Green 3 (Tag fill) */
+    --color-green-4: #ACED20;   /* Green 4 (Primary functional color, for black text) */
+    --color-green-7: #69930C;   /* Green 7 (Checked control) */
+    --color-green-9: #435E08;   /* Green 9 (Selected and focus border) */
 
-    --color-red-50:  #F7EAE9;   --color-red-100: #ECCFCB;
-    --color-red-200: #E0B0AA;   --color-red-300: #D48E86;
-    --color-red-400: #C5685F;   --color-red-500: #B94D43;
-    --color-red-600: #A2433A;   --color-red-700: #8B3932;
-    --color-red-800: #79322C;   --color-red-900: #6C2D27;
-
-    --color-blue-50:  #E8EEF5;  --color-blue-100: #C7D4E7;
-    --color-blue-200: #A9BBDA;  --color-blue-300: #8DA4CE;
-    --color-blue-400: #6A86BF;  --color-blue-500: #5070B4;
-    --color-blue-600: #425E9B;  --color-blue-700: #3A5287;
-    --color-blue-800: #334876;  --color-blue-900: #2D4069;
-
-    --color-yellow-50:  #FCF5DE; --color-yellow-100: #F4E7B9;
-    --color-yellow-200: #E9D590; --color-yellow-300: #D7BD62;
-    --color-yellow-400: #C5A946; --color-yellow-500: #AE9337;
-    --color-yellow-600: #937D2F; --color-yellow-700: #7F6C28;
-    --color-yellow-800: #6F5E23; --color-yellow-900: #62531F;
-
-    --color-orange-50:  #F5F2EA; --color-orange-100: #EDD6BF;
-    --color-orange-200: #E3BE9A; --color-orange-300: #D7A170;
-    --color-orange-400: #CC884B; --color-orange-500: #BD7535;
-    --color-orange-600: #A5662E; --color-orange-700: #8A5527;
-    --color-orange-800: #754821; --color-orange-900: #69411E;
-
-    --color-purple-100: #D5D2E7; --color-purple-200: #BCB7D8;
+    /* Status primitives: Primary (ink) and Surface (tint) for each status */
+    --color-mint-8: #0E5F50;        --color-sage-mint-1: #DBECE9;
+    --color-blue-7: #195EA3;        --color-blue-1: #E3F1FA;
+    --color-orange-7: #CA6A02;
+    /* Orange 1 is pending: its hex has not been published to dexui yet, so
+       the warning surface is mixed from Orange 7 until it is. */
+    --color-orange-1: color-mix(in srgb, #CA6A02 10%, #FFFFFF);
+    --color-red-6: #D63223;         --color-red-1: #FBE6E4;
 
     /* ── Color Tokens (semantic, Light mode) ── */
     --bg-default: var(--color-white);
     --bg-subtle: var(--color-gray-50);
-    --bg-light-sage: var(--color-light-sage);
-    --bg-inverse: var(--color-gray-900);
+    --bg-light-sage: var(--color-sage-green-1);
+    --bg-inverse: var(--color-black);
+    --bg-black: var(--color-black);        /* camera and log surfaces */
     --bg-disabled: var(--color-gray-100);
 
-    --text-primary: var(--color-gray-900);
-    --text-secondary: var(--color-gray-700);
-    --text-muted: var(--color-gray-500);
+    --text-primary: var(--color-gray-900);   /* Gray 10 */
+    --text-secondary: var(--color-gray-700); /* Grey 8 */
+    --text-muted: var(--color-gray-500);     /* Grey 6 */
     --text-inverse: var(--color-white);
     --text-disabled: var(--color-gray-400);
 
-    --border-default: var(--color-gray-300);
-    --border-subtle: var(--color-gray-100);
+    --border-default: var(--color-gray-200); /* Grey 3: card and field outline */
+    --border-subtle: var(--color-gray-100);  /* Grey 2: dividers */
     --border-strong: var(--color-gray-700);
     --border-disabled: var(--color-gray-200);
 
-    --icon-default: var(--color-gray-900);
+    --icon-default: var(--color-gray-700);   /* Grey 8 */
     --icon-muted: var(--color-gray-500);
 
-    --focus-ring: var(--color-green-500);
+    --focus-ring: var(--color-green-9);
+    --selected-border: var(--color-green-9);
+    --selected-bg: var(--color-sage-green-1);
 
-    --action-primary-bg: var(--color-gray-900);
+    --action-primary-bg: var(--color-black);
+    --action-primary-bg-hover: var(--color-gray-900);
     --action-primary-bg-pressed: var(--color-gray-800);
     --action-primary-text: var(--color-white);
+    /* Start / launch actions: Green 4 with black text */
+    --action-go-bg: var(--color-green-4);
+    --action-go-bg-hover: color-mix(in srgb, var(--color-green-4) 88%, var(--color-black));
+    --action-go-bg-pressed: color-mix(in srgb, var(--color-green-4) 78%, var(--color-black));
+    --action-go-text: var(--color-gray-900);
+    --action-go-border: var(--color-black);
     --action-secondary-bg: var(--color-white);
-    --action-secondary-bg-hover: var(--color-gray-50);
-    --action-secondary-bg-pressed: var(--color-gray-100);
-    --action-secondary-border: var(--color-gray-300);
-    --action-secondary-border-hover: var(--color-gray-400);
+    --action-secondary-bg-hover: var(--color-gray-100);       /* Grey 2: hover */
+    --action-secondary-bg-pressed: var(--color-sage-green-1); /* Sage Green 1: pressed */
+    --action-secondary-border: var(--color-gray-500);         /* Grey 6: component outline */
+    --action-secondary-border-hover: var(--color-gray-500);
     --action-secondary-text: var(--text-primary);
-    --action-ghost-bg-hover: var(--color-gray-50);
-    --action-ghost-bg-pressed: var(--color-gray-100);
+    --action-ghost-bg-hover: var(--color-gray-100);
+    --action-ghost-bg-pressed: var(--color-sage-green-1);
 
-    --control-checked-bg: var(--color-gray-900);
+    --control-checked-bg: var(--color-green-7);
 
     --input-bg: var(--color-white);
     --input-bg-disabled: var(--color-gray-50);
-    --input-border: var(--color-gray-400);
-    --input-border-hover: var(--color-gray-500);
-    --input-border-focus: var(--color-green-500);
-    --input-placeholder: var(--color-gray-400);
-    --input-error-border: var(--color-red-500);
+    --input-border: var(--color-gray-500);       /* Grey 6: text component outline */
+    --input-border-hover: var(--color-gray-700);
+    --input-border-focus: var(--color-green-9);
+    --input-placeholder: var(--color-gray-500);
+    --input-error-border: var(--color-red-6);
     --input-text: var(--text-primary);
 
     --tab-bg-active: var(--bg-light-sage);
@@ -106,9 +107,30 @@
     --tab-text-hover: var(--text-primary);
     --tab-text-active: var(--text-primary);
 
-    --tag-bg: var(--color-purple-100);
-    --tag-bg-hover: var(--color-purple-200);
+    --tag-bg: var(--color-green-3);
     --tag-text: var(--color-gray-900);
+
+    /* Status: Success → Mint, Inform → Blue, Warning → Orange, Error → Red.
+       Each has an ink (text, dots, icons), a surface tint and a border. */
+    --status-success: var(--color-mint-8);
+    --status-success-bg: var(--color-sage-mint-1);
+    --status-success-border: color-mix(in srgb, var(--color-mint-8) 35%, var(--color-sage-mint-1));
+    --status-info: var(--color-blue-7);
+    --status-info-bg: var(--color-blue-1);
+    --status-info-border: color-mix(in srgb, var(--color-blue-7) 35%, var(--color-blue-1));
+    --status-warning: var(--color-orange-7);
+    --status-warning-bg: var(--color-orange-1);
+    --status-warning-border: color-mix(in srgb, var(--color-orange-7) 35%, var(--color-orange-1));
+    --status-error: var(--color-red-6);
+    --status-error-bg: var(--color-red-1);
+    --status-error-border: color-mix(in srgb, var(--color-red-6) 35%, var(--color-red-1));
+    --status-error-hover: color-mix(in srgb, var(--color-red-6) 85%, var(--color-black));
+
+    /* Status inks for black surfaces (the debug log, and dark mode) */
+    --status-success-on-dark: color-mix(in srgb, var(--color-mint-8) 45%, var(--color-white));
+    --status-info-on-dark: color-mix(in srgb, var(--color-blue-7) 45%, var(--color-white));
+    --status-warning-on-dark: color-mix(in srgb, var(--color-orange-7) 45%, var(--color-white));
+    --status-error-on-dark: color-mix(in srgb, var(--color-red-6) 45%, var(--color-white));
 
     /* ── Spacing ── */
     --space-0-5: 2px;  --space-1: 4px;   --space-1-5: 6px;
@@ -145,8 +167,9 @@
        these stay local. Telemetry read-outs need tabular monospace. */
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --surface: var(--bg-default);
-    --card-shadow: 0 1px 3px rgba(41,42,40,0.07);
-    --overlay-bg: rgba(41,42,40,0.5);
+    --card-shadow: 0 1px 3px rgba(10,10,10,0.07);
+    /* Dialog backdrop: Black at 70%, as the rebranded dialogs draw it */
+    --overlay-bg: rgba(10,10,10,0.7);
   }
 
   /* Dark mode. The token file ships a Light mode only, so this is a
@@ -157,6 +180,7 @@
     --bg-subtle: var(--color-gray-900);
     --bg-inverse: var(--color-white);
     --bg-disabled: var(--color-gray-700);
+    --selected-bg: var(--color-gray-700);
 
     --text-primary: var(--color-gray-50);
     --text-secondary: var(--color-gray-200);
@@ -164,7 +188,7 @@
     --text-inverse: var(--color-gray-900);
     --text-disabled: var(--color-gray-600);
 
-    --border-default: var(--color-gray-700);
+    --border-default: var(--color-gray-600);
     --border-subtle: var(--color-gray-700);
     --border-strong: var(--color-gray-500);
     --border-disabled: var(--color-gray-800);
@@ -174,17 +198,16 @@
 
     /* action.primary-inverted — dark surfaces flip the primary button */
     --action-primary-bg: var(--color-white);
-    --action-primary-bg-pressed: var(--color-gray-400);
+    --action-primary-bg-hover: var(--color-gray-100);
+    --action-primary-bg-pressed: var(--color-gray-200);
     --action-primary-text: var(--color-gray-900);
     --action-secondary-bg: transparent;
     --action-secondary-bg-hover: var(--color-gray-700);
     --action-secondary-bg-pressed: var(--color-gray-600);
-    --action-secondary-border: var(--color-gray-700);
-    --action-secondary-border-hover: var(--color-gray-500);
+    --action-secondary-border: var(--color-gray-500);
+    --action-secondary-border-hover: var(--color-gray-400);
     --action-ghost-bg-hover: var(--color-gray-700);
     --action-ghost-bg-pressed: var(--color-gray-600);
-
-    --control-checked-bg: var(--color-gray-50);
 
     --input-bg: var(--color-gray-900);
     --input-bg-disabled: var(--color-gray-800);
@@ -193,8 +216,24 @@
     --input-placeholder: var(--color-gray-500);
 
     --tab-bg-active: var(--color-gray-700);
+    --tag-bg: var(--color-gray-700);
+    --tag-text: var(--color-gray-50);
 
-    --card-shadow: 0 1px 3px rgba(41,42,40,0.5);
+    --card-shadow: 0 1px 3px rgba(10,10,10,0.5);
+
+    /* Status on dark surfaces: lightened inks over translucent tints */
+    --status-success: var(--status-success-on-dark);
+    --status-success-bg: color-mix(in srgb, var(--color-mint-8) 30%, transparent);
+    --status-success-border: color-mix(in srgb, var(--color-mint-8) 60%, transparent);
+    --status-info: var(--status-info-on-dark);
+    --status-info-bg: color-mix(in srgb, var(--color-blue-7) 30%, transparent);
+    --status-info-border: color-mix(in srgb, var(--color-blue-7) 60%, transparent);
+    --status-warning: var(--status-warning-on-dark);
+    --status-warning-bg: color-mix(in srgb, var(--color-orange-7) 25%, transparent);
+    --status-warning-border: color-mix(in srgb, var(--color-orange-7) 55%, transparent);
+    --status-error: var(--status-error-on-dark);
+    --status-error-bg: color-mix(in srgb, var(--color-red-6) 25%, transparent);
+    --status-error-border: color-mix(in srgb, var(--color-red-6) 55%, transparent);
 
     /* Tokens that alias another token (input.text -> text.primary, and so on)
        must be re-declared here: a custom property containing var() is
@@ -234,6 +273,9 @@
     padding: 0 var(--space-6); gap: var(--space-2-5);
   }
   .logo { height: var(--space-7); width: auto; }
+  .logo-dark { display: none; }
+  body.dark .logo-light { display: none; }
+  body.dark .logo-dark { display: inline; }
   .logo-title {
     font-family: var(--font-display); font-weight: var(--font-weight-bold);
     font-size: var(--text-sm); line-height: var(--leading-sm);
@@ -242,9 +284,9 @@
   .header-right { margin-left: auto; display: flex; align-items: center; gap: var(--space-2-5); }
   .conn-dot {
     width: var(--space-2); height: var(--space-2); border-radius: var(--radius-full);
-    background: var(--color-red-500); flex-shrink: 0; transition: background .3s;
+    background: var(--status-error); flex-shrink: 0; transition: background .3s;
   }
-  .conn-dot.connected { background: var(--color-green-500); }
+  .conn-dot.connected { background: var(--status-success); }
   .icon-btn {
     background: none; border: none; cursor: pointer; padding: var(--space-1-5);
     border-radius: var(--radius-sm); color: var(--icon-muted); display: flex; align-items: center;
@@ -275,7 +317,7 @@
 
   /* ── Cards ── */
   .card {
-    background: var(--surface); border: 1px solid var(--border-subtle);
+    background: var(--surface); border: 1px solid var(--border-default);
     border-radius: var(--radius-md); box-shadow: var(--card-shadow); overflow: hidden;
   }
   .card-header { padding: var(--space-3) var(--space-4) var(--space-2); border-bottom: 1px solid var(--border-subtle); }
@@ -297,40 +339,39 @@
   }
   .btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .btn-primary { background: var(--action-primary-bg); color: var(--action-primary-text); border-color: var(--action-primary-bg); }
+  .btn-primary:hover:not(:disabled) { background: var(--action-primary-bg-hover); border-color: var(--action-primary-bg-hover); }
   .btn-primary:active:not(:disabled) { background: var(--action-primary-bg-pressed); border-color: var(--action-primary-bg-pressed); }
   .btn-outline { background: var(--action-secondary-bg); color: var(--action-secondary-text); border-color: var(--action-secondary-border); }
   .btn-outline:hover:not(:disabled) { background: var(--action-secondary-bg-hover); border-color: var(--action-secondary-border-hover); }
   .btn-outline:active:not(:disabled) { background: var(--action-secondary-bg-pressed); }
-  .btn-green { background: var(--color-green-600); color: var(--color-white); border-color: var(--color-green-600); }
-  .btn-green:hover:not(:disabled) { background: var(--color-green-700); border-color: var(--color-green-700); }
-  .btn-orange { background: transparent; color: var(--color-orange-700); border-color: var(--color-orange-200); }
-  .btn-orange:hover:not(:disabled) { background: var(--color-orange-50); }
-  body.dark .btn-orange { color: var(--color-orange-300); border-color: var(--color-orange-700); }
-  body.dark .btn-orange:hover:not(:disabled) { background: var(--color-orange-900); }
+  /* Start / launch actions stay green: the rebrand's primary functional color */
+  .btn-cta { background: var(--action-go-bg); color: var(--action-go-text); border-color: var(--action-go-border); }
+  .btn-cta:hover:not(:disabled) { background: var(--action-go-bg-hover); }
+  .btn-cta:active:not(:disabled) { background: var(--action-go-bg-pressed); }
+  .btn-warning { background: transparent; color: var(--status-warning); border-color: var(--status-warning-border); }
+  .btn-warning:hover:not(:disabled) { background: var(--status-warning-bg); }
   .btn-sm { padding: var(--space-1) var(--space-2-5); font-size: var(--text-xs); }
 
   /* ── E-Stop ── */
   .estop-btn {
     width: 100%; padding: var(--space-1-5) var(--space-2-5); border-radius: var(--radius-sm);
-    background: var(--color-red-600); color: var(--color-white); border: none;
+    background: var(--color-red-6); color: var(--color-white); border: none;
     font-family: inherit; font-weight: var(--font-weight-bold);
     font-size: var(--text-xs); line-height: var(--leading-xs); letter-spacing: var(--tracking-tag);
     display: flex; align-items: center; justify-content: center; gap: var(--space-1-5);
-    cursor: pointer; transition: background .15s; box-shadow: 0 1px 4px rgba(162,67,58,.25);
+    cursor: pointer; transition: background .15s; box-shadow: 0 1px 4px color-mix(in srgb, var(--color-red-6) 25%, transparent);
   }
-  .estop-btn:hover { background: var(--color-red-700); }
+  .estop-btn:hover { background: var(--status-error-hover); }
   .estop-btn:disabled { opacity: .5; cursor: not-allowed; }
   .clear-estop-btn {
     width: 100%; padding: var(--space-1-5) var(--space-2-5); border-radius: var(--radius-sm);
-    background: transparent; color: var(--color-green-700); border: 2px solid var(--color-green-500);
+    background: transparent; color: var(--status-success); border: 2px solid var(--status-success);
     font-family: inherit; font-weight: var(--font-weight-bold);
     font-size: var(--text-xs); line-height: var(--leading-xs); letter-spacing: var(--tracking-tag);
     display: flex; align-items: center; justify-content: center; gap: var(--space-1-5);
     cursor: pointer; transition: background .15s;
   }
-  .clear-estop-btn:hover { background: var(--color-green-50); }
-  body.dark .clear-estop-btn { color: var(--color-green-300); }
-  body.dark .clear-estop-btn:hover { background: var(--color-green-900); }
+  .clear-estop-btn:hover { background: var(--status-success-bg); }
   .clear-estop-btn:disabled { opacity: .5; cursor: not-allowed; }
 
   /* ── Status badge ── */
@@ -340,12 +381,12 @@
     font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--font-weight-bold);
   }
   .badge-dot { width: var(--space-1-5); height: var(--space-1-5); border-radius: var(--radius-full); flex-shrink: 0; }
-  .badge-boot      { background: var(--color-yellow-50);  color: var(--color-yellow-800); } .badge-boot .badge-dot      { background: var(--color-yellow-400); }
-  .badge-diagnosis { background: var(--color-orange-100); color: var(--color-orange-800); } .badge-diagnosis .badge-dot { background: var(--color-orange-500); }
-  .badge-align     { background: var(--color-blue-50);    color: var(--color-blue-800);   } .badge-align .badge-dot     { background: var(--color-blue-400); }
-  .badge-active    { background: var(--color-green-100);  color: var(--color-green-800);  } .badge-active .badge-dot    { background: var(--color-green-500); }
-  .badge-record    { background: var(--color-red-50);     color: var(--color-red-700);    } .badge-record .badge-dot    { background: var(--color-red-500); animation: pulse 1s infinite; }
-  .badge-pause     { background: var(--color-yellow-100); color: var(--color-yellow-800); } .badge-pause .badge-dot     { background: var(--color-yellow-500); }
+  .badge-dot { background: currentColor; }
+  .badge-boot, .badge-align      { background: var(--status-info-bg);    color: var(--status-info); }
+  .badge-diagnosis, .badge-pause { background: var(--status-warning-bg); color: var(--status-warning); }
+  .badge-active                  { background: var(--status-success-bg); color: var(--status-success); }
+  .badge-record                  { background: var(--status-error-bg);   color: var(--status-error); }
+  .badge-record .badge-dot       { animation: pulse 1s infinite; }
   @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
 
   /* ── Status panel ── */
@@ -362,13 +403,10 @@
   .status-grid .lbl { color: var(--text-muted); align-self: center; }
   .status-grid .val { text-align: right; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1-5); }
   .sdot { width: var(--space-1-5); height: var(--space-1-5); border-radius: var(--radius-full); flex-shrink: 0; }
-  .dot-green { background: var(--color-green-500); } .dot-gray { background: var(--color-gray-300); }
-  .dot-red   { background: var(--color-red-500);   } .dot-sky  { background: var(--color-blue-400); }
-  .c-green { color: var(--color-green-700); } .c-gray { color: var(--text-muted); }
-  .c-red   { color: var(--color-red-600);   } .c-sky  { color: var(--color-blue-600); }
-  body.dark .c-green { color: var(--color-green-300); }
-  body.dark .c-red   { color: var(--color-red-300);   }
-  body.dark .c-sky   { color: var(--color-blue-200);  }
+  .dot-green { background: var(--status-success); } .dot-gray { background: var(--color-gray-300); }
+  .dot-red   { background: var(--status-error);   } .dot-sky  { background: var(--status-info); }
+  .c-green { color: var(--status-success); } .c-gray { color: var(--text-muted); }
+  .c-red   { color: var(--status-error);   } .c-sky  { color: var(--status-info); }
 
   /* ── Form elements ── */
   .field { display: flex; flex-direction: column; gap: var(--space-1); }
@@ -403,22 +441,19 @@
   .rec-indicator {
     display: flex; align-items: center; gap: var(--space-2);
     padding: var(--space-1-5) var(--space-2-5); border-radius: var(--radius-sm);
-    background: var(--color-red-50); border: 1px solid var(--color-red-100);
+    background: var(--status-error-bg); border: 1px solid var(--status-error-border);
   }
-  body.dark .rec-indicator { background: rgba(108,45,39,.35); border-color: var(--color-red-800); }
   .rec-ping { position: relative; width: var(--space-2); height: var(--space-2); flex-shrink: 0; }
   .rec-ping::before, .rec-ping::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-full); }
-  .rec-ping::before { background: var(--color-red-500); }
-  .rec-ping::after  { background: var(--color-red-300); animation: ping 1s cubic-bezier(0,0,.2,1) infinite; }
+  .rec-ping::before { background: var(--status-error); }
+  .rec-ping::after  { background: var(--status-error); animation: ping 1s cubic-bezier(0,0,.2,1) infinite; }
   @keyframes ping { 75%,100%{transform:scale(2);opacity:0} }
-  .rec-label { font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--font-weight-bold); color: var(--color-red-700); }
+  .rec-label { font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--font-weight-bold); color: var(--status-error); }
   .rec-id    {
     margin-left: auto; font-size: var(--text-xs); font-family: var(--font-mono);
-    color: var(--color-red-600); overflow: hidden; text-overflow: ellipsis;
+    color: var(--status-error); overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; max-width: 160px;
   }
-  body.dark .rec-label { color: var(--color-red-200); }
-  body.dark .rec-id    { color: var(--color-red-300); }
 
   .section-label { font-size: var(--text-xs); line-height: var(--leading-xs); color: var(--text-muted); font-weight: var(--font-weight-bold); }
   .btn-row { display: flex; gap: var(--space-2); flex-wrap: wrap; }
@@ -434,10 +469,9 @@
     font-size: var(--text-xs); line-height: var(--leading-xs);
     font-weight: var(--font-weight-bold); letter-spacing: var(--tracking-tag);
   }
-  .cam-live     { font-size: var(--text-xs); font-weight: var(--font-weight-bold); color: var(--color-green-600); }
+  .cam-live     { font-size: var(--text-xs); font-weight: var(--font-weight-bold); color: var(--status-success); }
   .cam-inactive { font-size: var(--text-xs); color: var(--text-muted); }
-  body.dark .cam-live { color: var(--color-green-300); }
-  .canvas-wrap  { position: relative; background: var(--color-gray-900); min-height: 160px; }
+  .canvas-wrap  { position: relative; background: var(--bg-black); min-height: 160px; }
   canvas        { width: 100%; display: block; }
   .canvas-placeholder {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -449,16 +483,15 @@
   .error-banner {
     display: flex; align-items: flex-start; gap: var(--space-2);
     padding: var(--space-2-5) var(--space-4);
-    background: var(--color-red-50); border: 1px solid var(--color-red-100);
+    background: var(--status-error-bg); border: 1px solid var(--status-error-border);
     border-radius: var(--radius-sm); font-size: var(--text-xs);
-    line-height: var(--leading-sm); color: var(--color-red-700);
+    line-height: var(--leading-sm); color: var(--status-error);
   }
-  body.dark .error-banner { background: rgba(108,45,39,.35); border-color: var(--color-red-800); color: var(--color-red-100); }
   .error-close {
     margin-left: auto; background: none; border: none; cursor: pointer;
-    color: var(--color-red-400); font-size: var(--text-sm); line-height: 1;
+    color: var(--status-error); opacity: .7; font-size: var(--text-sm); line-height: 1;
   }
-  .error-close:hover { color: var(--color-red-700); }
+  .error-close:hover { opacity: 1; }
 
   /* ── Settings panel ── */
   .settings-row { display: flex; gap: var(--space-2); }
@@ -474,24 +507,24 @@
   /* ── Debug panel ──
      Always dark: a log surface reads best inverted, so it uses the gray ramp
      directly rather than the light/dark theme tokens. */
-  .debug-card { background: var(--color-gray-900) !important; border-color: var(--color-gray-700) !important; }
-  .debug-card .card-header { border-color: var(--color-gray-700); }
+  .debug-card { background: var(--bg-black) !important; border-color: var(--color-gray-800) !important; }
+  .debug-card .card-header { border-color: var(--color-gray-800); }
   .debug-card .card-title  { color: var(--color-gray-200); font-family: var(--font-mono); }
   .debug-tabs {
     display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap;
-    padding-bottom: var(--space-2); border-bottom: 1px solid var(--color-gray-700);
+    padding-bottom: var(--space-2); border-bottom: 1px solid var(--color-gray-800);
   }
   .debug-tab {
     padding: var(--space-0-5) var(--space-2); border-radius: var(--radius-xs);
     font-size: var(--text-xs); font-family: var(--font-mono);
     background: none; border: none; cursor: pointer; color: var(--color-gray-400);
   }
-  .debug-tab:hover  { background: rgba(245,245,244,.07); color: var(--color-gray-100); }
+  .debug-tab:hover  { background: rgba(245,245,245,.07); color: var(--color-gray-100); }
   .debug-tab.active { background: var(--color-gray-700); color: var(--color-white); }
   .debug-tab .cnt { margin-left: var(--space-1); color: var(--color-gray-500); }
   .debug-tab-right { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
   .debug-conn { width: var(--space-1-5); height: var(--space-1-5); border-radius: var(--radius-full); background: var(--color-gray-700); }
-  .debug-conn.on { background: var(--color-green-500); }
+  .debug-conn.on { background: var(--status-success-on-dark); }
   .debug-clear { background: none; border: none; cursor: pointer; font-family: inherit; font-size: var(--text-xs); color: var(--color-gray-400); }
   .debug-clear:hover { color: var(--color-gray-200); }
   .debug-log {
@@ -500,9 +533,9 @@
     padding-top: var(--space-2); max-height: 380px; color: var(--color-gray-200);
   }
   .dline { display: flex; padding: 0 var(--space-1); }
-  .dline:hover { background: rgba(245,245,244,.04); }
-  .l-default { color: var(--color-gray-200);  } .l-error   { color: var(--color-red-300); }
-  .l-warn    { color: var(--color-yellow-300); } .l-success { color: var(--color-green-300); }
+  .dline:hover { background: rgba(245,245,245,.04); }
+  .l-default { color: var(--color-gray-200);  } .l-error   { color: var(--status-error-on-dark); }
+  .l-warn    { color: var(--status-warning-on-dark); } .l-success { color: var(--status-success-on-dark); }
   .debug-empty { color: var(--color-gray-600); font-style: italic; padding: var(--space-1); }
 
   /* ── Modal ── */
@@ -511,28 +544,24 @@
     background: var(--overlay-bg); backdrop-filter: blur(2px);
   }
   .modal {
-    background: var(--surface); border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-lg); box-shadow: 0 20px 60px rgba(41,42,40,.25);
+    background: var(--surface); border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg); box-shadow: 0 20px 60px rgba(10,10,10,.25);
     width: 100%; max-width: 480px; margin: 0 var(--space-4); overflow: hidden;
   }
   .modal-header {
     display: flex; align-items: center; gap: var(--space-3);
     padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--border-subtle);
-    background: var(--color-yellow-50);
+    background: var(--status-warning-bg);
   }
-  body.dark .modal-header { background: var(--color-yellow-900); }
-  .modal-header svg { width: var(--space-5); height: var(--space-5); color: var(--color-yellow-700); flex-shrink: 0; }
+  .modal-header svg { width: var(--space-5); height: var(--space-5); color: var(--status-warning); flex-shrink: 0; }
   .modal-htitle {
     font-weight: var(--font-weight-bold); font-size: var(--text-xs);
-    letter-spacing: var(--tracking-tag); color: var(--color-yellow-800);
+    letter-spacing: var(--tracking-tag); color: var(--status-warning);
   }
-  body.dark .modal-header svg { color: var(--color-yellow-200); }
-  body.dark .modal-htitle { color: var(--color-yellow-100); }
   .modal-close {
     margin-left: auto; background: none; border: none; cursor: pointer;
-    font-size: var(--text-lg); color: var(--color-yellow-700); line-height: 1;
+    font-size: var(--text-lg); color: var(--status-warning); line-height: 1;
   }
-  body.dark .modal-close { color: var(--color-yellow-200); }
   .modal-body {
     padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4);
     max-height: 60vh; overflow-y: auto; font-size: var(--text-xs); line-height: var(--leading-sm);
@@ -548,28 +577,21 @@
     padding: var(--space-1-5) var(--space-3); font-size: var(--text-xs); font-family: var(--font-mono);
   }
   .diag-row:nth-child(odd) { background: var(--bg-subtle); }
-  .diag-pass { color: var(--color-green-700); font-weight: var(--font-weight-bold); }
-  .diag-fail { color: var(--color-red-600);   font-weight: var(--font-weight-bold); }
-  body.dark .diag-pass { color: var(--color-green-300); }
-  body.dark .diag-fail { color: var(--color-red-300); }
+  .diag-pass { color: var(--status-success); font-weight: var(--font-weight-bold); }
+  .diag-fail { color: var(--status-error);   font-weight: var(--font-weight-bold); }
   .topic-chip {
-    font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-red-700);
-    background: var(--color-red-50); padding: var(--space-0-5) var(--space-1-5);
+    font-family: var(--font-mono); font-size: var(--text-xs); color: var(--status-error);
+    background: var(--status-error-bg); padding: var(--space-0-5) var(--space-1-5);
     border-radius: var(--radius-xs); display: block;
   }
-  body.dark .topic-chip { background: rgba(108,45,39,.35); color: var(--color-red-100); }
   .topic-list { display: flex; flex-direction: column; gap: var(--space-1); }
   .modal-footer { padding: var(--space-3) var(--space-5); border-top: 1px solid var(--border-subtle); display: flex; justify-content: flex-end; }
 
-  /* ── Doctor modal palette (blue info vs yellow diagnosis) ── */
-  .modal-header.doctor-header { background: var(--color-blue-50); }
-  body.dark .modal-header.doctor-header { background: var(--color-blue-900); }
-  .doctor-header svg { color: var(--color-blue-600); }
-  .modal-htitle.doctor-htitle { color: var(--color-blue-800); }
-  body.dark .doctor-header svg { color: var(--color-blue-200); }
-  body.dark .modal-htitle.doctor-htitle { color: var(--color-blue-100); }
-  .modal-close.doctor-close { color: var(--color-blue-600); }
-  body.dark .modal-close.doctor-close { color: var(--color-blue-200); }
+  /* ── Doctor modal palette (info, vs the diagnosis modal's warning) ── */
+  .modal-header.doctor-header { background: var(--status-info-bg); }
+  .doctor-header svg { color: var(--status-info); }
+  .modal-htitle.doctor-htitle { color: var(--status-info); }
+  .modal-close.doctor-close { color: var(--status-info); }
   .doctor-actions { display: flex; flex-direction: column; gap: var(--space-2); }
   .doctor-action {
     display: flex; align-items: center; justify-content: space-between;
@@ -577,14 +599,11 @@
   }
   .doctor-action[disabled] { opacity: .6; cursor: wait; }
   .doctor-action-status { font-size: var(--text-xs); font-weight: var(--font-weight-regular); color: var(--text-muted); }
-  .doctor-action-status.ok  { color: var(--color-green-700); }
-  .doctor-action-status.err { color: var(--color-red-600); }
-  body.dark .doctor-action-status.ok  { color: var(--color-green-300); }
-  body.dark .doctor-action-status.err { color: var(--color-red-300); }
+  .doctor-action-status.ok  { color: var(--status-success); }
+  .doctor-action-status.err { color: var(--status-error); }
 
   /* ── Estop highlight ── */
-  .card.estop-on { border-color: var(--color-red-200); background: var(--color-red-50); }
-  body.dark .card.estop-on { background: rgba(108,45,39,.25); border-color: var(--color-red-800); }
+  .card.estop-on { border-color: var(--status-error-border); background: var(--status-error-bg); }
 
   /* ── Tabs ── */
   .tab-bar { display: flex; gap: var(--space-1-5); }
@@ -611,21 +630,21 @@
     border: 1px solid transparent;
   }
   .rep-item:hover { background: var(--action-ghost-bg-hover); }
-  .rep-item.selected { border-color: var(--color-green-500); background: var(--tab-bg-active); }
+  .rep-item.selected { border-color: var(--selected-border); background: var(--selected-bg); }
   .rep-item .rep-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rep-fmt {
     font-size: var(--text-xs); line-height: var(--leading-xs); font-weight: var(--font-weight-bold);
     padding: 0 var(--space-1-5); border-radius: var(--radius-full);
     text-transform: uppercase; letter-spacing: var(--tracking-tag); flex-shrink: 0;
   }
-  .rep-fmt.mcap { background: var(--color-green-100); color: var(--color-green-800); }
-  .rep-fmt.mdp  { background: var(--color-blue-100);  color: var(--color-blue-800); }
+  .rep-fmt.mcap { background: var(--tag-bg); color: var(--tag-text); }
+  .rep-fmt.mdp  { background: var(--status-info-bg); color: var(--status-info); }
   .rep-empty { font-size: var(--text-xs); color: var(--text-muted); font-style: italic; padding: var(--space-1-5) 0; }
   .rep-progress {
     height: var(--space-1-5); border-radius: var(--radius-full);
     background: var(--bg-subtle); border: 1px solid var(--border-subtle); overflow: hidden;
   }
-  .rep-progress-fill { height: 100%; width: 0%; background: var(--color-green-500); transition: width .2s linear; }
+  .rep-progress-fill { height: 100%; width: 0%; background: var(--action-primary-bg); transition: width .2s linear; }
 
   /* ── Responsive ── */
   @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .left-col { grid-column: 1 / -1; } }
@@ -645,7 +664,8 @@
 <body>
 
 <header>
-  <img src="/assets/Dexmate_logo.png" alt="Dexmate" class="logo" onerror="this.style.display='none'" />
+  <img src="/assets/dexmate-mark-black.svg" alt="Dexmate" class="logo logo-light" onerror="this.style.display='none'" />
+  <img src="/assets/dexmate-mark-white.svg" alt="Dexmate" class="logo logo-dark" onerror="this.style.display='none'" />
   <span class="logo-title">OmniTeleop</span>
   <div class="header-right">
     <span id="connDot" class="conn-dot" title="Backend disconnected"></span>
@@ -765,7 +785,7 @@
                 </select>
               </div>
               <div class="launch-form-btns">
-                <button class="btn btn-green btn-sm" style="flex:1" id="launchBtn">
+                <button class="btn btn-cta btn-sm" style="flex:1" id="launchBtn">
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                   Launch
                 </button>
@@ -774,7 +794,7 @@
             </div>
 
             <div class="btn-row" id="teleopBtnRow">
-              <button class="btn btn-green" style="flex:1" id="startTeleopBtn">
+              <button class="btn btn-cta" style="flex:1" id="startTeleopBtn">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                 Start
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="margin-left:auto;opacity:.6"><polyline points="6 9 12 15 18 9"/></svg>
@@ -807,7 +827,7 @@
             </div>
 
             <div class="btn-row" id="recBtns">
-              <button class="btn btn-green btn-sm" id="recStartBtn">
+              <button class="btn btn-cta btn-sm" id="recStartBtn">
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/></svg>
                 Start
               </button>
@@ -815,7 +835,7 @@
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="18" height="18" rx="1"/></svg>
                 Save
               </button>
-              <button class="btn btn-orange btn-sm" id="recDiscardBtn">
+              <button class="btn btn-warning btn-sm" id="recDiscardBtn">
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
                 Discard
               </button>
@@ -984,7 +1004,7 @@
           <div class="field"><label>ROBOT_CONFIG</label><input type="text" id="repRobotConfig" placeholder="vega_1p_gripper" /></div>
           <div class="field"><label>ZENOH_CONFIG (cert name)</label><input type="text" id="repZenohConfig" placeholder="auto-detected if empty" /></div>
           <div class="btn-row">
-            <button class="btn btn-green" style="flex:1" id="repStartBtn">
+            <button class="btn btn-cta" style="flex:1" id="repStartBtn">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
               Start Replay
             </button>
@@ -993,7 +1013,7 @@
               Stop
             </button>
           </div>
-          <button class="btn btn-orange" id="repBeginBtn" style="display:none">
+          <button class="btn btn-warning" id="repBeginBtn" style="display:none">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
             Begin Motion — robot will move!
           </button>
@@ -1430,7 +1450,7 @@
   function updateReplayButtons() {
     const running = !!(S.replay && S.replay.running);
     el('repStartBtn').disabled = loading || !repSelected || S.softwareEstop;
-    el('repStartBtn').className = `btn ${(!loading && repSelected && !S.softwareEstop) ? 'btn-green' : 'btn-outline'}`;
+    el('repStartBtn').className = `btn ${(!loading && repSelected && !S.softwareEstop) ? 'btn-cta' : 'btn-outline'}`;
     el('repStopBtn').disabled  = loading || !running;
     el('repBeginBtn').disabled = loading;
   }
@@ -1670,7 +1690,7 @@
     const canRec = recordMode && robotReady && teleopRunning && !loading;
 
     el('startTeleopBtn').disabled  = !canStart;
-    el('startTeleopBtn').className = `btn ${canStart ? 'btn-green' : 'btn-outline'}`;
+    el('startTeleopBtn').className = `btn ${canStart ? 'btn-cta' : 'btn-outline'}`;
     el('startTeleopBtn').innerHTML =
       `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>` +
       `Start` +
@@ -1682,7 +1702,7 @@
     el('recBtns').style.opacity       = recordMode ? '1' : '0.5';
     el('recBtns').style.pointerEvents = recordMode ? '' : 'none';
     el('recStartBtn').disabled  = loading || isRecording || !canRec;
-    el('recStartBtn').className = `btn btn-sm ${canRec && !isRecording ? 'btn-green' : 'btn-outline'}`;
+    el('recStartBtn').className = `btn btn-sm ${canRec && !isRecording ? 'btn-cta' : 'btn-outline'}`;
     el('recSaveBtn').disabled   = loading || !isRecording;
     el('recDiscardBtn').disabled= loading || !isRecording;
     // Metadata is captured at episode start; lock the inputs while recording
@@ -1712,7 +1732,7 @@
     if (es?.component_errors && Object.keys(es.component_errors).length) {
       html += `<div><p class="modal-section">Component errors</p><div class="diag-table">`;
       for (const [k, v] of Object.entries(es.component_errors))
-        html += `<div class="diag-row"><span style="color:var(--color-red-600);font-weight:var(--font-weight-bold)">${escHtml(k)}</span><span style="color:var(--text-muted)">${escHtml(JSON.stringify(v))}</span></div>`;
+        html += `<div class="diag-row"><span style="color:var(--status-error);font-weight:var(--font-weight-bold)">${escHtml(k)}</span><span style="color:var(--text-muted)">${escHtml(JSON.stringify(v))}</span></div>`;
       html += `</div></div>`;
     }
     if (es?.missing_topics?.length) {

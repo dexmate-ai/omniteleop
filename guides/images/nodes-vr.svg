@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 470" width="1120" height="470" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <style>
+      .h  { fill: #292929; font-size: 22px; font-weight: 700; }
+      .t  { fill: #292929; font-size: 14px; }
+      .ts { fill: #5C5C5C; font-size: 12px; }
+      .cmd { fill: #0A0A0A; font-size: 15px; font-weight: 700; font-family: ui-monospace, Menlo, Consolas, monospace; }
+      .topic { fill: #195EA3; font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+      .dev  { fill: #F5F5F5; stroke: #858585; stroke-width: 1.5; }
+      .node { fill: #FFFFFF; stroke: #0A0A0A; stroke-width: 2; }
+      .opt  { fill: #FFFFFF; stroke: #858585; stroke-width: 1.5; stroke-dasharray: 6 4; }
+      .robot { fill: #0A0A0A; }
+      .wire { stroke: #292929; stroke-width: 2; fill: none; }
+      .fb   { stroke: #858585; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+      .num  { fill: #ACED20; stroke: #0A0A0A; stroke-width: 1.5; }
+      .nt   { fill: #0A0A0A; font-size: 12px; font-weight: 700; }
+    </style>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#292929"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#858585"/></marker>
+  </defs>
+  <rect x="1" y="1" width="1118" height="468" rx="18" fill="#FFFFFF" stroke="#E6E6E6" stroke-width="2"/>
+  <text x="40" y="52" class="h">VR: the nodes and how they connect</text>
+  <text x="40" y="78" class="ts">omni-paddle runs the IK itself and publishes robot commands directly, so VR needs only two nodes. There is no omni-cmd in this path.</text>
+
+  <!-- headset -->
+  <rect x="40" y="130" width="170" height="90" rx="10" class="dev"/>
+  <rect x="58" y="146" width="56" height="28" rx="12" fill="#292929"/><circle cx="74" cy="160" r="6" fill="#5C5C5C"/><circle cx="98" cy="160" r="6" fill="#5C5C5C"/>
+  <text x="124" y="166" class="t" font-weight="700">Quest 3</text>
+  <text x="58" y="196" class="ts">controller poses</text><text x="58" y="211" class="ts">stream via dexstream</text>
+
+  <!-- paddle -->
+  <rect x="330" y="120" width="270" height="110" rx="10" class="node"/>
+  <text x="350" y="152" class="cmd">omni-paddle</text>
+  <text x="350" y="174" class="ts">trigger clutch, IK for both arms,</text>
+  <text x="350" y="191" class="ts">A / B hand control, double-stick</text>
+  <text x="350" y="208" class="ts">E-stop, motion scaling</text>
+  <circle cx="594" cy="120" r="11" class="num"/><text x="590" y="124" class="nt">2</text>
+  <path class="wire" d="M210 175 L326 175" marker-end="url(#a)"/>
+  <text x="222" y="166" class="topic">vr/controllers</text>
+
+  <!-- robot controller -->
+  <rect x="750" y="120" width="170" height="110" rx="10" class="node"/>
+  <text x="770" y="152" class="cmd">omni-robot</text>
+  <text x="770" y="174" class="ts">smooths commands</text>
+  <text x="770" y="191" class="ts">and drives the</text><text x="770" y="208" class="ts">hardware</text>
+  <circle cx="914" cy="120" r="11" class="num"/><text x="910" y="124" class="nt">1</text>
+  <path class="wire" d="M600 162 L746 162" marker-end="url(#a)"/>
+  <text x="606" y="154" class="topic">robot/safe_commands</text>
+  <path class="fb" d="M746 202 L604 202" marker-end="url(#g)"/>
+  <text x="628" y="222" class="topic" fill="#858585">robot/joints</text>
+
+  <!-- robot -->
+  <rect x="980" y="110" width="66" height="130" rx="12" class="robot"/>
+  <circle cx="1013" cy="140" r="13" fill="#ACED20"/>
+  <rect x="994" y="162" width="38" height="50" rx="6" fill="#5C5C5C"/>
+  <text x="1013" y="232" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700">Robot</text>
+  <path class="wire" d="M920 175 L976 175" marker-end="url(#a)"/>
+
+  <!-- sim only -->
+  <rect x="40" y="290" width="500" height="140" rx="12" fill="#E8ECDE"/>
+  <text x="62" y="322" class="t" font-weight="700">Try it without a robot</text>
+  <text x="62" y="348" class="cmd">omni-paddle --visualize</text>
+  <text x="62" y="372" class="ts">Starts only omni-paddle and opens a 3D viewer of the robot that</text>
+  <text x="62" y="389" class="ts">follows your controllers. No omni-robot, nothing moves.</text>
+  <text x="62" y="406" class="ts">(The app calls this "VR — sim only".)</text>
+
+  <!-- optional recorder -->
+  <rect x="580" y="290" width="500" height="140" rx="12" class="opt"/>
+  <text x="602" y="322" class="t" font-weight="700">Optional: record</text>
+  <text x="602" y="348" class="cmd">omni-mcap-recorder --record-mode keyboard</text>
+  <text x="602" y="372" class="ts">There are no Joy-Cons in VR, so drive the recorder from its</text>
+  <text x="602" y="389" class="ts">terminal: s = start, e = end and save, d = discard, q = quit.</text>
+  <text x="602" y="406" class="ts">In the app, use the Start / Save buttons instead.</text>
+</svg>
