@@ -6,6 +6,15 @@ All notable changes to omniteleop are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Homing did not wait for the torso.** Except with `ruckig` interpolation,
+  `omni-robot` started the torso move and went straight on, so the arms were
+  planned against the old torso pose and the e-stop at the end of homing could
+  stop the torso part way. It now waits up to 15 s for the torso to arrive. If
+  the torso does not get there, `omni-robot` stops it and exits with an error
+  instead of carrying on.
+
 ## [0.5.3] - 2026-12-08
 
 Changes since the v0.5.2 public release.
