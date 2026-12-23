@@ -458,12 +458,28 @@ class RobotController:
         self.robot.estop.activate()
 
     def _move_torso_to_home_direct(self) -> None:
-        """Send torso directly to its home position (no planning)."""
+        """Send torso directly to its home position (no planning).
+
+        Waits for the torso to arrive, because the arms are planned against its
+        live pose and the e-stop at the end of homing would cut the move short.
+        Stops the torso and raises if it does not arrive.
+        """
         if not (self.has_torso and "torso" in self.home_positions):
             return
-        self.robot.torso.move_to_joint_pos(
+        handle = self.robot.torso.move_to_joint_pos(
             self.home_positions["torso"],
         )
+        try:
+            # At the usual half speed the longest possible move takes about 7 s.
+            state = handle.wait(timeout=15.0)
+        except Exception as exc:
+            raise RuntimeError(f"Torso did not reach home: {exc}") from exc
+        finally:
+            # Does nothing once the move is over. After a timeout or Ctrl+C the
+            # torso would otherwise keep moving with this process gone.
+            handle.cancel()
+        if state != "finished":
+            raise RuntimeError(f"Torso did not reach home: motion {state}")
 
     def _move_head_to_home_direct(self) -> None:
         """Send head directly to its home position (no planning)."""
